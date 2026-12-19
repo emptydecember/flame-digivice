@@ -1,0 +1,637 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Flame Digivice</title>
+<meta name="claude:search" content="A two-player virtual-pet game styled as a dark black-and-gold mafia digivice. Raise a flame-attribute animal partner with a suited boss avatar, then battle (turn-based or real-time) and trade with a friend over a peer-to-peer room code. Similar to Digimon V-Pet or Tamagotchi with a Reborn-style flame theme.">
+<meta name="theme-color" content="#0a0709">
+<link rel="manifest" href="data:application/manifest+json,%7B%22name%22%3A%22Flame%20Digivice%22%2C%22short_name%22%3A%22Digivice%22%2C%22display%22%3A%22standalone%22%2C%22background_color%22%3A%22%230a0709%22%2C%22theme_color%22%3A%22%230a0709%22%7D">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Digivice">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&family=VT323&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0a0709;--gold:#d4af37;--gold2:#8a6d1c;--crim:#9b111e;--ink:#f1e6c8;--dim:#7d6f4f;--lcd:#0d0a08}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+html,body{margin:0;background:radial-gradient(ellipse at 50% 0%,#241018 0%,#0a0709 60%) fixed;color:var(--ink);font-family:'VT323',ui-monospace,monospace;min-height:100%}
+body{display:flex;justify-content:center;padding:max(10px,env(safe-area-inset-top)) 10px max(14px,env(safe-area-inset-bottom))}
+#dev{width:min(100%,430px);background:linear-gradient(160deg,#1c1618,#09070a 55%,#171012);border:2px solid var(--gold2);border-radius:44px 44px 56px 56px;padding:16px 16px 20px;box-shadow:0 0 0 3px #000,0 0 40px #9b111e55,inset 0 0 30px #000,inset 0 2px 0 #d4af3755}
+.crest{font-family:Cinzel,serif;font-weight:800;text-align:center;letter-spacing:.28em;font-size:13px;color:var(--gold);margin:2px 0 10px;text-shadow:0 0 8px #d4af3777}
+#bezel{background:#000;border:3px solid var(--gold2);border-radius:20px;padding:8px;box-shadow:inset 0 0 14px #000,0 0 0 2px #2a2012}
+#lcd{background:var(--lcd);border-radius:10px;min-height:470px;max-height:74vh;overflow:auto;padding:8px 10px 12px;font-size:21px;line-height:1.1;position:relative;color:var(--gold);background-image:repeating-linear-gradient(0deg,#ffffff06 0 1px,transparent 1px 3px);scrollbar-width:none}
+#lcd::-webkit-scrollbar{display:none}
+#btns{display:flex;justify-content:space-around;margin-top:16px}
+#btns button{width:70px;height:70px;border-radius:50%;border:3px solid var(--gold2);background:radial-gradient(circle at 35% 30%,#c4283a,#5a0a12 70%);color:#ffe9b0;font-family:Cinzel,serif;font-weight:800;font-size:22px;box-shadow:0 5px 0 #2a0409,0 0 14px #9b111e88;touch-action:manipulation}
+#btns button:active{transform:translateY(4px);box-shadow:0 1px 0 #2a0409}
+#btns small{display:block;font:11px VT323,monospace;color:#f3c7a0;letter-spacing:.1em}
+.hint{text-align:center;color:var(--dim);font-size:15px;margin-top:12px}
+h2{font-family:Cinzel,serif;font-size:19px;letter-spacing:.14em;margin:4px 0 8px;text-align:center;color:var(--gold)}
+.top{display:flex;justify-content:space-between;font-size:20px;border-bottom:1px solid #3a2e14;padding-bottom:3px;margin-bottom:4px}
+.room{display:flex;align-items:flex-end;justify-content:center;gap:6px;height:178px;background:linear-gradient(#150d10,#0b0709);border:1px solid #3a2e14;border-radius:8px;padding:4px}
+.boss svg{height:140px;width:auto}.pet svg,.spr{height:150px;width:auto;filter:drop-shadow(0 0 7px var(--fx,#d4af3766))}
+.bob{animation:bob 1.6s ease-in-out infinite}.wob{animation:wob 1.2s ease-in-out infinite}
+@keyframes bob{50%{transform:translateY(-6px)}}@keyframes wob{25%{transform:rotate(-5deg)}75%{transform:rotate(5deg)}}
+.nm{text-align:center;margin:5px 0 3px;font-size:21px}
+.bar{display:flex;align-items:center;gap:6px;font-size:17px;margin:2px 0}.bar span{width:58px;color:var(--dim)}
+.bar i{flex:1;height:10px;background:#1c150a;border:1px solid #4a3a16;border-radius:5px;overflow:hidden;display:block}.bar b{display:block;height:100%;background:var(--c,#d4af37);transition:width .25s}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px}
+.opt{display:block;width:100%;background:#17110b;border:1px solid #5a4617;color:var(--gold);padding:7px 6px;border-radius:7px;font:inherit;font-size:21px;text-align:center;touch-action:manipulation}
+.opt.focus{outline:2px solid #ffdf7a;background:#2a1e0a;color:#fff3c4}
+.opt.dis{opacity:.35}.opt.red{border-color:var(--crim);color:#ff8d8d}.opt small{display:block;font-size:15px;color:var(--dim)}
+.row{display:flex;gap:6px;margin:6px 0}.row>*{flex:1}
+.sw{width:30px;height:30px;border-radius:6px;border:2px solid #3a2e14;display:inline-block;margin:3px}.sw.on{border-color:#fff3c4;box-shadow:0 0 8px #fff3}
+.lbl{color:var(--dim);font-size:17px;margin-top:6px}
+input.txt{width:100%;background:#120d08;color:var(--ink);border:1px solid #5a4617;border-radius:6px;padding:7px;font:inherit;font-size:22px;user-select:text;-webkit-user-select:text}
+.toast{position:sticky;top:0;background:#3a0b12;border:1px solid var(--crim);color:#ffd2d2;padding:4px 8px;border-radius:6px;text-align:center;margin-bottom:6px;z-index:5}
+.vs{display:flex;justify-content:space-between;align-items:center;gap:4px}.vs .side{flex:1;text-align:center}.vs svg{height:100px;width:auto}
+.hit svg{animation:shake .35s}@keyframes shake{20%{transform:translateX(-7px)}60%{transform:translateX(7px)}}
+.log{min-height:72px;font-size:18px;color:var(--ink);border:1px solid #3a2e14;border-radius:6px;padding:4px 6px;margin:6px 0;background:#0a0705}
+.big{font-family:Cinzel,serif;font-size:32px;text-align:center;letter-spacing:.1em;margin:14px 0}
+.meter{position:relative;height:30px;background:#17110b;border:2px solid #5a4617;border-radius:6px;margin:8px 0;overflow:hidden}
+.meter .z1{position:absolute;left:50%;width:50%;top:0;bottom:0;background:#d4af3730}.meter .z2{position:absolute;left:70%;width:20%;top:0;bottom:0;background:#e0314b88}
+.meter .mk{position:absolute;top:0;bottom:0;width:6px;background:#fff3c4;box-shadow:0 0 8px #fff;margin-left:-3px}
+.fl{position:absolute;left:0;right:0;text-align:center;pointer-events:none;font-family:Cinzel,serif;font-weight:800;font-size:24px;animation:up .9s forwards}
+@keyframes up{to{transform:translateY(-50px);opacity:0}}
+.code{font-family:Cinzel,serif;font-size:50px;letter-spacing:.22em;text-align:center;color:#fff3c4;text-shadow:0 0 14px #d4af37;margin:12px 0}
+.tiny{font-size:16px;color:var(--dim)}.c{text-align:center}
+.flash{animation:fl .9s}@keyframes fl{0%,60%{filter:brightness(5)}100%{filter:none}}
+.ring{display:flex;flex-wrap:wrap;gap:4px;justify-content:center;margin:6px 0}.ring span{padding:2px 8px;border-radius:12px;color:#000;font-size:18px}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="dev">
+  <div class="crest">❖ FLAME DIGIVICE ❖</div>
+  <div id="bezel"><div id="lcd"></div></div>
+  <div id="btns">
+    <button id="bA" aria-label="Button A">A<small>NEXT</small></button>
+    <button id="bB" aria-label="Button B">B<small>OK</small></button>
+    <button id="bC" aria-label="Button C">C<small>BACK</small></button>
+  </div>
+  <div class="hint">Tap the screen or use A · B · C. In a duel, A fires and C guards.</div>
+</div>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script>
+'use strict';
+/* ===== Flame Digivice — single-file game logic ===== */
+const $ = s => document.querySelector(s);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const clamp = (n, a, b) => Math.max(a, Math.min(b, Number.isFinite(+n) ? +n : a));
+const uid = () => Math.random().toString(36).slice(2, 9);
+
+const FL = [
+  {n:'Sky', c:'#ff9a2e'}, {n:'Storm', c:'#e0314b'}, {n:'Rain', c:'#3aa0ff'}, {n:'Sun', c:'#ffd93a'},
+  {n:'Lightning', c:'#4be07a'}, {n:'Cloud', c:'#a368ff'}, {n:'Mist', c:'#6c6cff'}
+];
+const SP = ['owl', 'wolf', 'heron', 'tiger', 'stag', 'fox', 'raven'];
+const SPN = ['Owl', 'Wolf', 'Heron', 'Tiger', 'Stag', 'Fox', 'Raven'];
+const BASE = {owl:'#8a6a45', wolf:'#7b8494', heron:'#d6dee8', tiger:'#d08a35', stag:'#9a7b55', fox:'#9d86b8', raven:'#2f2a38'};
+const STAGES = ['Egg', 'Cub', 'Guardian', 'Ascended'];
+const NEEDXP = [0, 120, 400, Infinity];
+const SUITS = ['#14110f', '#2a2f3a', '#4a1218', '#1e3a2f', '#3d2e1e', '#ece6d6'];
+const ITEMS = {
+  treat:  {n:'Meat Treat',    cost:10, d:'+30 belly, +3 xp'},
+  candy:  {n:'Flame Candy',   cost:8,  d:'+10 belly, +15 energy, +3 bond'},
+  weights:{n:'Training Weights', cost:30, d:'next training gives x2'},
+  charm:  {n:'Flame Charm',   cost:60, d:'+50 xp'}
+};
+const PREFIX = 'flamedigivice-v1-';
+
+/* ---------- save ---------- */
+const KEY = 'flame-digivice-v1';
+function loadSave() { try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.v === 1) return s; } catch (e) {} return null; }
+let SAVE = loadSave();
+function persist() { try { localStorage.setItem(KEY, JSON.stringify(SAVE)); } catch (e) {} }
+function newPartner(flame) { return {id:uid(), flame, stage:0, xp:0, hunger:80, energy:100, bond:0, hatch:0, t:{hp:0, atk:0, def:0, spd:0}}; }
+function newSave(name, boss, flame) {
+  return {v:1, name, boss, partners:[newPartner(flame)], active:0, coins:120, items:{treat:3, candy:2, weights:1, charm:0}, wins:0, losses:0, last:Date.now()};
+}
+const active = () => SAVE.partners[SAVE.active] || SAVE.partners[0];
+function tick() {
+  const now = Date.now(), min = (now - SAVE.last) / 60000;
+  if (min < 0.5) return;
+  SAVE.last = now;
+  for (const p of SAVE.partners) { p.hunger = Math.max(5, p.hunger - Math.min(min / 4, 60)); p.energy = Math.min(100, p.energy + min * 2); }
+  persist();
+}
+function stats(p) {
+  const t = p.t, k = p.stage, f = p.hunger < 25 ? .85 : 1;
+  return {hp: Math.round((70 + k * 30 + t.hp * 4) * f), atk: Math.round((12 + k * 7 + t.atk * 1.5) * f), def: Math.round((8 + k * 5 + t.def * 1.2) * f), spd: Math.round((10 + k * 4 + t.spd * 1.2) * f)};
+}
+function fighterSpec() {
+  const p = active(), s = stats(p), b = SAVE.boss, syn = b.flame === p.flame;
+  return {name: SAVE.name, flame: p.flame, stage: p.stage, hp: s.hp, atk: Math.round(s.atk * (syn ? 1.1 : 1)), def: s.def, spd: s.spd, boss: b};
+}
+function cleanBoss(b) {
+  const hex = (v, d) => (typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v)) ? v : d;
+  b = b || {};
+  return {suit: hex(b.suit, SUITS[0]), hat: hex(b.hat, SUITS[0]), flame: clamp(b.flame | 0, 0, 6), shades: !!b.shades};
+}
+function cleanSpec(s) {
+  s = s || {};
+  return {name: String(s.name || 'Rival').slice(0, 12), flame: clamp(s.flame | 0, 0, 6), stage: clamp(s.stage | 0, 0, 3), hp: clamp(s.hp, 20, 400), atk: clamp(s.atk, 3, 200), def: clamp(s.def, 1, 200), spd: clamp(s.spd, 1, 200), boss: cleanBoss(s.boss)};
+}
+const typeMult = (a, b) => { const d = (b - a + 7) % 7; return (d === 1 || d === 2) ? 1.4 : (d === 5 || d === 6) ? .7 : 1; };
+function mulberry32(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+
+/* ---------- sprites ---------- */
+function flameShape(x, y, s, c) {
+  return `<path d="M${x} ${y - s * 1.7}C${x + s} ${y - s * .5} ${x + s * .9} ${y + s * .9} ${x} ${y + s}C${x - s * .9} ${y + s * .9} ${x - s} ${y - s * .5} ${x} ${y - s * 1.7}Z" fill="${c}"/><path d="M${x} ${y - s * .4}C${x + s * .4} ${y} ${x + s * .4} ${y + s * .6} ${x} ${y + s * .7}C${x - s * .4} ${y + s * .6} ${x - s * .4} ${y} ${x} ${y - s * .4}Z" fill="#fff6c8" opacity=".85"/>`;
+}
+function partnerSVG(p) {
+  const c = FL[p.flame].c, sp = SP[p.flame], k = p.stage, st = `style="--fx:${c}88"`;
+  if (k === 0) return `<svg viewBox="0 0 100 100" class="spr" ${st}><ellipse cx="50" cy="62" rx="25" ry="31" fill="#17120f" stroke="${c}" stroke-width="3"/><path d="M26 60l8-7 8 8 8-8 8 8 8-8 8 7" fill="none" stroke="${c}" stroke-width="2.5"/>${flameShape(50, 28, 9, c)}</svg>`;
+  const base = BASE[sp], hr = 13 + k * 2, brx = 19 + k * 3, bry = 13 + k * 2, hy = 46 - k * 2, by = 74 - k;
+  let o = '';
+  if (k >= 2) o += `<circle cx="50" cy="56" r="44" fill="${c}" opacity=".12"/>`;
+  if (k >= 3) o += `<circle cx="50" cy="56" r="48" fill="none" stroke="${c}" stroke-width="1.8" stroke-dasharray="4 5" opacity=".8"/>${flameShape(10, 44, 5, c)}${flameShape(90, 44, 5, c)}`;
+  if (['wolf', 'fox', 'tiger'].includes(sp)) o += `<path d="M${50 + brx - 3} ${by} q16 -4 ${12 + k * 2} ${-24 - k * 3}" fill="none" stroke="${base}" stroke-width="${9 + k}" stroke-linecap="round"/><circle cx="${50 + brx + 9 + k * 2}" cy="${by - 24 - k * 3}" r="${4 + k}" fill="${c}"/>`;
+  if (['owl', 'raven', 'heron'].includes(sp)) for (const sd of [-1, 1]) { const x = 50 + sd * (brx - 2), y = by - 6; o += `<ellipse cx="${x}" cy="${y}" rx="${8 + k * 2}" ry="${bry + 2}" fill="${base}" stroke="${c}" stroke-width="1.2" transform="rotate(${sd * 20} ${x} ${y})"/>`; }
+  o += `<ellipse cx="50" cy="${by}" rx="${brx}" ry="${bry}" fill="${base}"/>`;
+  if (sp === 'tiger') o += `<path d="M36 ${by - 6} l6 3 M64 ${by - 6} l-6 3 M34 ${by + 3} l7 2 M66 ${by + 3} l-7 2" stroke="#2a1608" stroke-width="2.4"/>`;
+  if (sp === 'owl') o += `<ellipse cx="50" cy="${by + 2}" rx="${brx - 7}" ry="${bry - 4}" fill="#d9c7a0" opacity=".7"/>`;
+  o += `<circle cx="50" cy="${hy}" r="${hr}" fill="${base}"/>`;
+  const L = 50 - hr, R = 50 + hr, T = hy - hr;
+  if (sp === 'wolf') o += `<path d="M${L + 1} ${T + 7} L${L + 3} ${T - 12 - k} L${50 - 4} ${T + 1}Z M${R - 1} ${T + 7} L${R - 3} ${T - 12 - k} L${50 + 4} ${T + 1}Z" fill="${base}"/>`;
+  if (sp === 'fox') o += `<path d="M${L} ${T + 8} L${L + 2} ${T - 16 - k} L${50 - 3} ${T + 2}Z M${R} ${T + 8} L${R - 2} ${T - 16 - k} L${50 + 3} ${T + 2}Z" fill="${base}"/><path d="M${L + 4} ${T + 4} L${L + 4} ${T - 8} L${50 - 6} ${T + 2}Z M${R - 4} ${T + 4} L${R - 4} ${T - 8} L${50 + 6} ${T + 2}Z" fill="#f4e6ff" opacity=".8"/>`;
+  if (sp === 'tiger') o += `<circle cx="${L + 3}" cy="${T + 4}" r="5.5" fill="${base}"/><circle cx="${R - 3}" cy="${T + 4}" r="5.5" fill="${base}"/><path d="M${50 - 6} ${T + 3} l2 5 M50 ${T + 2} v6 M${50 + 6} ${T + 3} l-2 5" stroke="#2a1608" stroke-width="2"/>`;
+  if (sp === 'owl') o += `<path d="M${L + 2} ${T + 6} L${L - 1} ${T - 7 - k} L${L + 9} ${T + 1}Z M${R - 2} ${T + 6} L${R + 1} ${T - 7 - k} L${R - 9} ${T + 1}Z" fill="${base}"/>`;
+  if (sp === 'raven') o += `<path d="M${50 - 6} ${T + 1} Q50 ${T - 12 - k} ${50 + 7} ${T + 1}Z" fill="${base}"/>`;
+  if (sp === 'heron') o += `<path d="M${50 - 2} ${T} Q${50 - 14} ${T - 12 - k} ${50 - 20} ${T - 6}" stroke="#eef3f9" stroke-width="2.4" fill="none"/>`;
+  if (sp === 'stag') { const y = T + 6; o += `<path d="M${50 - 8} ${y} L${50 - 15} ${y - 17 - k} M${50 - 12} ${y - 9} L${50 - 21} ${y - 12} M${50 - 14} ${y - 14} L${50 - 14} ${y - 24 - k} M${50 + 8} ${y} L${50 + 15} ${y - 17 - k} M${50 + 12} ${y - 9} L${50 + 21} ${y - 12} M${50 + 14} ${y - 14} L${50 + 14} ${y - 24 - k}" stroke="#e0d2a8" stroke-width="2.6" fill="none" stroke-linecap="round"/><ellipse cx="${L + 1}" cy="${T + 9}" rx="4" ry="6" fill="${base}"/><ellipse cx="${R - 1}" cy="${T + 9}" rx="4" ry="6" fill="${base}"/>`; }
+  if (['wolf', 'fox', 'tiger', 'stag'].includes(sp)) o += `<ellipse cx="50" cy="${hy + hr * .5}" rx="${hr * .55}" ry="${hr * .42}" fill="${sp === 'fox' ? '#f6efff' : '#e6dcc8'}" opacity=".85"/><circle cx="50" cy="${hy + hr * .35}" r="2.4" fill="#111"/>`;
+  if (sp === 'owl') o += `<path d="M46 ${hy + 4} L54 ${hy + 4} L50 ${hy + 11}Z" fill="#f0a020"/>`;
+  if (sp === 'raven') o += `<path d="M44 ${hy + 3} L56 ${hy + 3} L50 ${hy + 14}Z" fill="#555"/>`;
+  if (sp === 'heron') o += `<path d="M44 ${hy + 3} L56 ${hy + 3} L50 ${hy + 19}Z" fill="#f0a020"/>`;
+  const er = sp === 'owl' ? 5 : 3;
+  o += `<circle cx="${50 - hr * .45}" cy="${hy - 2}" r="${er}" fill="${sp === 'owl' ? '#ffe27a' : '#fff'}"/><circle cx="${50 + hr * .45}" cy="${hy - 2}" r="${er}" fill="${sp === 'owl' ? '#ffe27a' : '#fff'}"/><circle cx="${50 - hr * .45}" cy="${hy - 2}" r="${er / 2.2}" fill="#000"/><circle cx="${50 + hr * .45}" cy="${hy - 2}" r="${er / 2.2}" fill="#000"/>`;
+  o += flameShape(50, T + 6, 2.6 + k * 1.2, c);
+  return `<svg viewBox="0 0 100 100" class="spr" ${st}>${o}</svg>`;
+}
+function bossSVG(b) {
+  b = cleanBoss(b); const fc = FL[b.flame].c;
+  return `<svg viewBox="0 0 60 100" class="spr" style="--fx:${fc}66">
+<path d="M10 99 L13 58 Q30 48 47 58 L50 99Z" fill="${b.suit}" stroke="#000" stroke-width=".8"/>
+<path d="M23 52 L30 70 L37 52Z" fill="#efe9dc"/><path d="M28.4 56 h3.2 l1.6 21 l-3.2 4 l-3.2 -4Z" fill="${fc}"/>
+<path d="M13 58 L26 56 L30 96 L12 99Z M47 58 L34 56 L30 96 L48 99Z" fill="#000" opacity=".25"/>
+${flameShape(41, 68, 2.4, fc)}
+<circle cx="30" cy="36" r="11" fill="#f0c8a4"/>
+${b.shades ? '<rect x="19.5" y="33" width="21" height="5.5" rx="2" fill="#080808"/>' : '<circle cx="26" cy="36" r="1.4" fill="#222"/><circle cx="34" cy="36" r="1.4" fill="#222"/>'}
+<path d="M26 43 q4 2.5 8 0" stroke="#7a3b2a" stroke-width="1.3" fill="none"/>
+<ellipse cx="30" cy="27" rx="18" ry="4.2" fill="${b.hat}" stroke="#000" stroke-width=".6"/>
+<path d="M19 27 Q19 9 30 9 Q41 9 41 27Z" fill="${b.hat}" stroke="#000" stroke-width=".6"/>
+<rect x="19" y="21" width="22" height="4.5" fill="${fc}"/></svg>`;
+}
+
+/* ---------- UI core ---------- */
+const UI = {s:'', p:{}, focus:0, stop:null, toast:''};
+const ACT = {}, SCREENS = {}, MOUNT = {}, BACK = {};
+let NET = {link:null, role:'h', opp:null, peer:null, conn:null, bot:null, bt:[]};
+let BT = null;      // battle state
+let TRD = null;     // trade state
+let PEND = null;    // pending challenge
+
+function go(s, p) { if (UI.stop) { UI.stop(); UI.stop = null; } UI.s = s; UI.p = p || {}; UI.focus = 0; render(); }
+function render() {
+  if (!SAVE && UI.s !== 'setup') { UI.s = 'setup'; UI.p = {}; }
+  if (SAVE) tick();
+  const h = SCREENS[UI.s](UI.p);
+  $('#lcd').innerHTML = (UI.toast ? `<div class="toast">${esc(UI.toast)}</div>` : '') + h;
+  if (UI.toast) { const t = UI.toast; setTimeout(() => { if (UI.toast === t) { UI.toast = ''; const el = $('#lcd .toast'); if (el) el.remove(); } }, 2600); }
+  if (UI.stop) { UI.stop(); UI.stop = null; }
+  if (MOUNT[UI.s]) MOUNT[UI.s](UI.p);
+  applyFocus();
+}
+function say(m) { UI.toast = m; render(); }
+const opts = () => [...document.querySelectorAll('#lcd .opt:not(.dis)')];
+function applyFocus() { const o = opts(); o.forEach(e => e.classList.remove('focus')); if (o.length) { UI.focus = UI.focus % o.length; o[UI.focus].classList.add('focus'); } }
+const btn = (a, label, v, cls) => `<button class="opt ${cls || ''}" data-a="${a}" ${v !== undefined ? `data-v="${esc(v)}"` : ''}>${label}</button>`;
+const bar = (l, v, c) => `<div class="bar" style="--c:${c}"><span>${l}</span><i><b style="width:${clamp(v, 0, 100)}%"></b></i></div>`;
+let AC = null;
+function beep(f, d) { try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); const o = AC.createOscillator(), g = AC.createGain(); o.type = 'square'; o.frequency.value = f || 660; g.gain.value = .04; o.connect(g); g.connect(AC.destination); o.start(); o.stop(AC.currentTime + (d || .06)); } catch (e) {} }
+
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-a]'); if (!t || t.classList.contains('dis')) return;
+  beep(740, .05);
+  const fn = ACT[t.dataset.a]; if (fn) fn(t.dataset.v, t);
+});
+$('#bA').addEventListener('click', () => { beep(520, .05); if (UI.s === 'br') return ACT.fire(); if (UI.s === 'tp') return ACT.focusTap(); UI.focus++; applyFocus(); });
+$('#bB').addEventListener('click', () => { beep(880, .06); if (UI.s === 'br') return; const o = opts(); if (o[UI.focus]) o[UI.focus].click(); });
+$('#bC').addEventListener('click', () => { beep(400, .06); if (UI.s === 'br') return ACT.guard(); const b = BACK[UI.s]; if (b) b(); });
+
+/* ---------- setup / boss editor ---------- */
+SCREENS.setup = p => {
+  if (p.name === undefined) { p.name = SAVE ? SAVE.name : ''; p.boss = SAVE ? {...SAVE.boss} : {suit:SUITS[0], hat:SUITS[0], flame:0, shades:true}; p.pf = 0; }
+  const sw = (kind, col) => `<span class="sw ${p.boss[kind] === col ? 'on' : ''}" style="background:${col}" data-a="sset" data-v="${kind}:${col}"></span>`;
+  const fsw = (kind, i) => `<span class="sw ${(kind === 'pf' ? p.pf : p.boss.flame) === i ? 'on' : ''}" style="background:${FL[i].c}" data-a="sset" data-v="${kind}:${i}"></span>`;
+  return `<h2>${p.edit ? 'BOSS STYLE' : 'WELCOME, BOSS'}</h2>
+  <div class="c"><div style="display:inline-block;height:150px">${bossSVG(p.boss)}</div></div>
+  <div class="lbl">Your name</div><input class="txt" id="nm" maxlength="12" value="${esc(p.name)}" placeholder="Candy">
+  <div class="lbl">Suit</div><div>${SUITS.map(c => sw('suit', c)).join('')}</div>
+  <div class="lbl">Hat</div><div>${SUITS.map(c => sw('hat', c)).join('')}</div>
+  <div class="lbl">Boss flame (tie + pin)</div><div>${FL.map((f, i) => fsw('bf', i)).join('')}</div>
+  ${btn('sset', 'Shades: ' + (p.boss.shades ? 'ON' : 'OFF'), 'shades:x')}
+  ${p.edit ? '' : `<div class="lbl">First partner egg</div><div>${FL.map((f, i) => fsw('pf', i)).join('')}</div><div class="tiny c">${FL[p.pf].n} egg · matching your boss flame gives +10% attack</div>`}
+  ${btn('sdone', p.edit ? 'Save style' : 'Begin')}`;
+};
+BACK.setup = () => { if (UI.p.edit) go('home'); };
+ACT.sset = v => {
+  const p = UI.p, el = $('#nm'); if (el) p.name = el.value;
+  const [k, x] = v.split(':');
+  if (k === 'suit' || k === 'hat') p.boss[k] = x; else if (k === 'bf') p.boss.flame = +x; else if (k === 'pf') p.pf = +x; else if (k === 'shades') p.boss.shades = !p.boss.shades;
+  render();
+};
+ACT.sdone = () => {
+  const p = UI.p, el = $('#nm'); const name = ((el && el.value) || p.name || 'Boss').trim().slice(0, 12) || 'Boss';
+  if (p.edit) { SAVE.name = name; SAVE.boss = cleanBoss(p.boss); persist(); go('home'); }
+  else { SAVE = newSave(name, cleanBoss(p.boss), p.pf); persist(); go('home'); }
+};
+
+/* ---------- home ---------- */
+const evoReady = p => p.stage >= 1 && p.stage < 3 && p.xp >= NEEDXP[p.stage];
+SCREENS.home = () => {
+  const p = active(), F = FL[p.flame];
+  const n = p.stage ? SPN[p.flame] : 'Egg';
+  return `<div class="top"><span>${esc(SAVE.name)}</span><span>◈ ${SAVE.coins} · W${SAVE.wins} L${SAVE.losses}</span></div>
+  <div class="room"><div class="boss">${bossSVG(SAVE.boss)}</div><div class="pet ${p.stage ? 'bob' : 'wob'}">${partnerSVG(p)}</div></div>
+  <div class="nm" style="color:${F.c}">${n} · ${F.n} · ${STAGES[p.stage]}${evoReady(p) ? ' ✦' : ''}</div>
+  ${bar('Belly', p.hunger, '#d4af37')}${bar('Energy', p.energy, '#3aa0ff')}${bar('Bond', p.bond, '#e0314b')}
+  ${p.stage && p.stage < 3 ? bar('XP', p.xp / NEEDXP[p.stage] * 100, F.c) : ''}
+  <div class="grid">
+   ${p.stage === 0 ? btn('go', 'Hatch ✦', 'hatch') : btn('go', 'Feed', 'feed')}
+   ${p.stage === 0 ? btn('go', 'Box', 'box') : btn('go', 'Train', 'train')}
+   ${p.stage ? (evoReady(p) ? btn('evolve', 'EVOLVE ✦', '', 'red') : btn('noop', 'Evolve ' + (p.stage >= 3 ? '(max)' : Math.floor(p.xp) + '/' + NEEDXP[p.stage]), '', 'dis')) : btn('go', 'Shop', 'shop')}
+   ${btn('go', p.stage ? 'Link · Battle' : 'Boss', p.stage ? 'link' : 'boss')}
+   ${p.stage ? btn('go', 'Shop', 'shop') : btn('go', 'Guide', 'guide')}
+   ${p.stage ? btn('go', 'Box', 'box') : ''}
+   ${p.stage ? btn('go', 'Boss', 'boss') : ''}
+   ${p.stage ? btn('go', 'Guide', 'guide') : ''}
+  </div>`;
+};
+ACT.go = v => { if (v === 'boss') return go('setup', {edit:1}); if (v === 'link') { if (active().stage < 1) return say('Hatch your egg first'); return go(NET.link ? 'lobby' : 'link'); } go(v); };
+ACT.noop = () => {};
+ACT.evolve = () => {
+  const p = active(); if (!evoReady(p)) return;
+  p.stage++; p.xp = 0; p.hunger = Math.min(100, p.hunger + 10); persist();
+  go('home'); $('#lcd').classList.add('flash'); setTimeout(() => $('#lcd').classList.remove('flash'), 900); beep(990, .25);
+  say(SPN[p.flame] + ' evolved into ' + STAGES[p.stage] + '!');
+};
+['feed', 'train', 'shop', 'box', 'guide', 'hatch', 'link'].forEach(k => BACK[k] = () => go('home'));
+
+/* hatch */
+SCREENS.hatch = () => { const p = active(); return `<h2>HATCH</h2><div class="c" id="egg" style="height:170px">${partnerSVG(p)}</div>${bar('Crack', p.hatch / 8 * 100, FL[p.flame].c)}${btn('tap', 'TAP THE EGG')}${btn('go', 'Back', 'home')}`; };
+ACT.tap = () => {
+  const p = active(); p.hatch++; beep(300 + p.hatch * 60, .05);
+  if (p.hatch >= 8) { p.stage = 1; p.xp = 0; p.hatch = 0; persist(); go('home'); say('Your ' + SPN[p.flame] + ' cub hatched!'); beep(1100, .3); }
+  else { persist(); render(); const e = $('#egg'); if (e) e.classList.add('hit'); }
+};
+
+/* feed */
+SCREENS.feed = () => {
+  const p = active();
+  return `<h2>FEED</h2>${bar('Belly', p.hunger, '#d4af37')}${bar('Energy', p.energy, '#3aa0ff')}<div class="c" style="height:110px">${partnerSVG(p)}</div>
+  ${['treat', 'candy', 'charm'].map(i => btn('use', `${ITEMS[i].n} ×${SAVE.items[i]}<small>${ITEMS[i].d}</small>`, i, SAVE.items[i] ? '' : 'dis')).join('')}${btn('go', 'Back', 'home')}`;
+};
+ACT.use = i => {
+  const p = active(); if (!SAVE.items[i]) return; SAVE.items[i]--;
+  if (i === 'treat') { p.hunger = Math.min(100, p.hunger + 30); p.xp += 3; }
+  if (i === 'candy') { p.hunger = Math.min(100, p.hunger + 10); p.energy = Math.min(100, p.energy + 15); p.bond = Math.min(100, p.bond + 3); }
+  if (i === 'charm') p.xp += 50;
+  persist(); render();
+};
+
+/* shop */
+SCREENS.shop = () => `<h2>SHOP</h2><div class="top"><span>Coins</span><span>◈ ${SAVE.coins}</span></div>
+  ${Object.keys(ITEMS).map(i => btn('buy', `${ITEMS[i].n} — ◈${ITEMS[i].cost} (have ${SAVE.items[i]})<small>${ITEMS[i].d}</small>`, i, SAVE.coins >= ITEMS[i].cost ? '' : 'dis')).join('')}${btn('go', 'Back', 'home')}`;
+ACT.buy = i => { if (SAVE.coins < ITEMS[i].cost) return; SAVE.coins -= ITEMS[i].cost; SAVE.items[i]++; persist(); render(); };
+
+/* box */
+SCREENS.box = () => `<h2>PARTNER BOX</h2><div class="tiny c">Up to 6 partners</div>
+  ${SAVE.partners.map((p, i) => `<div class="row" style="align-items:center"><div style="flex:0 0 64px;height:64px">${partnerSVG(p)}</div><div style="flex:1;color:${FL[p.flame].c}">${p.stage ? SPN[p.flame] : 'Egg'} · ${STAGES[p.stage]}${i === SAVE.active ? ' ★' : ''}</div>${i === SAVE.active ? '' : btn('setact', 'Use', i)}</div>`).join('')}
+  ${btn('newegg', 'Buy random egg ◈80', '', SAVE.coins >= 80 && SAVE.partners.length < 6 ? '' : 'dis')}${btn('go', 'Back', 'home')}`;
+ACT.setact = i => { SAVE.active = +i; persist(); render(); };
+ACT.newegg = () => { if (SAVE.coins < 80 || SAVE.partners.length >= 6) return; SAVE.coins -= 80; SAVE.partners.push(newPartner(Math.floor(Math.random() * 7))); persist(); render(); };
+
+/* guide */
+SCREENS.guide = () => `<h2>FLAME GUIDE</h2>
+  <div class="tiny c">Each flame beats the next two in the ring and is resisted by the previous two. Flame Burst uses this.</div>
+  <div class="ring">${FL.map(f => `<span style="background:${f.c}">${f.n}</span>`).join('')}</div>
+  <div class="tiny c">…then Mist loops back to Sky.</div>
+  <div class="lbl">Raising</div><div class="tiny">Feed, train (tap in the red zone), hatch and evolve at ✦. Matching your boss flame to your partner gives +10% attack.</div>
+  <div class="lbl">Turn battle</div><div class="tiny">Both pick at once. Attack = steady. Burst (40 flame) = strong + type bonus. Guard = take 60% less and gain flame. Boss Order = once per fight, heal and power up.</div>
+  <div class="lbl">Duel</div><div class="tiny">Hit FIRE (or button A) when the marker is in the red zone for a critical. GUARD (or C) briefly blocks most damage.</div>
+  <div class="lbl">Linking</div><div class="tiny">One of you hosts a room code, the other joins. Trade items, coins and partners.</div>${btn('go', 'Back', 'home')}`;
+
+/* ---------- training mini-game ---------- */
+SCREENS.train = () => { const p = active(); return `<h2>TRAIN</h2>${bar('Energy', p.energy, '#3aa0ff')}<div class="tiny c">Costs 20 energy. Pick a stat to push.${SAVE.items.weights ? ' Weights ready (×2).' : ''}</div>
+  ${[['hp', 'Vitality (HP)'], ['atk', 'Power (ATK)'], ['def', 'Guard (DEF)'], ['spd', 'Speed (SPD)']].map(([k, n]) => btn('tstart', `${n} · now +${p.t[k]}`, k, p.energy >= 20 && p.hunger >= 10 ? '' : 'dis')).join('')}${btn('go', 'Back', 'home')}`; };
+const TP = {};
+ACT.tstart = k => { Object.assign(TP, {stat:k, round:0, pts:0, hits:0, c:50, w:14, msg:'Tap when the marker is in the red zone!', done:false}); newRound(); go('tp'); };
+function newRound() { TP.c = 20 + Math.random() * 60; TP.w = SAVE.items.weights ? 17 : 13; }
+SCREENS.tp = () => `<h2>FLAME FOCUS ${Math.min(TP.round + 1, 5)}/5</h2>
+  <div class="c" style="height:120px">${partnerSVG(active())}</div>
+  <div class="meter" id="tm"><div class="z1" id="tz" style="left:${TP.c - TP.w}%;width:${TP.w * 2}%;background:#e0314b88"></div><div class="mk" id="tk"></div></div>
+  <div class="c" id="tmsg">${esc(TP.msg)}</div>${btn('focusTap', TP.done ? 'Finish' : 'FOCUS!')}`;
+MOUNT.tp = () => { let raf; const loop = () => { if (UI.s !== 'tp') return; const m = (Math.sin(performance.now() / 230) + 1) * 50; TP.m = m; const k = $('#tk'); if (k) k.style.left = m + '%'; raf = requestAnimationFrame(loop); }; loop(); UI.stop = () => cancelAnimationFrame(raf); };
+ACT.focusTap = () => {
+  if (UI.s !== 'tp') return;
+  if (TP.done) return finishTrain();
+  const d = Math.abs(TP.m - TP.c); let r = 'miss';
+  if (d <= TP.w / 3) { TP.pts += 2; TP.hits++; r = 'PERFECT'; } else if (d <= TP.w) { TP.pts += 1; TP.hits++; r = 'Good'; }
+  TP.round++; TP.msg = r === 'miss' ? 'Missed.' : r + '!';
+  if (TP.round >= 5) { TP.done = true; TP.msg = `Done! ${TP.pts} point(s).`; render(); return; }
+  newRound(); const z = $('#tz'); if (z) { z.style.left = (TP.c - TP.w) + '%'; z.style.width = TP.w * 2 + '%'; } const m = $('#tmsg'); if (m) m.textContent = TP.msg;
+  const h = document.querySelector('#lcd h2'); if (h) h.textContent = `FLAME FOCUS ${TP.round + 1}/5`;
+};
+function finishTrain() {
+  const p = active(); let pts = TP.pts; if (SAVE.items.weights && pts > 0) { SAVE.items.weights--; pts *= 2; }
+  p.t[TP.stat] += pts; p.energy = Math.max(0, p.energy - 20); p.hunger = Math.max(5, p.hunger - 6); p.xp += TP.hits * 4; p.bond = Math.min(100, p.bond + 1); SAVE.coins += TP.hits * 3; persist();
+  go('home'); say(`+${pts} ${TP.stat.toUpperCase()}, +${TP.hits * 3} coins`);
+}
+
+/* ---------- networking ---------- */
+const randCode = () => { const a = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; let s = ''; for (let i = 0; i < 4; i++) s += a[Math.floor(Math.random() * a.length)]; return s; };
+function netReset() {
+  NET.bt.forEach(clearTimeout); NET.bt.forEach(clearInterval); NET.bt = [];
+  try { NET.conn && NET.conn.close(); } catch (e) {} try { NET.peer && NET.peer.destroy(); } catch (e) {}
+  NET.link = null; NET.conn = null; NET.peer = null; NET.opp = null; NET.bot = null; BT = null; TRD = null; PEND = null;
+}
+SCREENS.link = () => `<h2>LINK</h2><div class="tiny c">Host a room and share the 4-letter code, or join your partner's. You both need internet.</div>
+  ${btn('host', 'Host a room')}${btn('joinscr', 'Join a room')}${btn('bot', 'Practice vs Bot')}${btn('go', 'Back', 'home')}`;
+BACK.link = () => go('home');
+ACT.joinscr = () => go('join', {st:''});
+ACT.host = () => {
+  if (typeof Peer === 'undefined') return say('Online link unavailable (PeerJS not loaded)');
+  netReset(); go('host', {code:'····', st:'Opening room…'}); makeHost(0);
+};
+function makeHost(tries) {
+  const code = randCode(); let peer;
+  try { peer = new Peer(PREFIX + code, {debug:0}); } catch (e) { return hostMsg('Online link is blocked here. Open the game from your own hosting for multiplayer.'); }
+  NET.peer = peer;
+  peer.on('open', () => { if (UI.s === 'host') { UI.p.code = code; UI.p.st = 'Waiting for your partner… share this code'; render(); } });
+  peer.on('connection', c => { if (NET.conn) { c.close(); return; } setupConn(c, 'h'); });
+  peer.on('error', e => { if (e.type === 'unavailable-id' && tries < 5) { peer.destroy(); makeHost(tries + 1); } else hostMsg('Link error: ' + e.type); });
+  NET.bt.push(setTimeout(() => { if (UI.s === 'host' && UI.p.code === '····') hostMsg('Could not reach the matchmaking service. Check your connection (WebRTC may be blocked in this view).'); }, 12000));
+}
+function hostMsg(m) { if (UI.s === 'host') { UI.p.st = m; render(); } }
+SCREENS.host = p => `<h2>HOSTING</h2><div class="code">${esc(p.code)}</div><div class="c">${esc(p.st)}</div><div class="tiny c" style="margin-top:8px">Your partner opens the game, taps Link → Join, and types this code.</div>${btn('cancelnet', 'Cancel')}`;
+BACK.host = () => ACT.cancelnet();
+ACT.cancelnet = () => { netReset(); go('link'); };
+SCREENS.join = p => `<h2>JOIN A ROOM</h2><div class="lbl">Room code</div><input class="txt" id="rc" maxlength="4" value="${esc(p.code || '')}" style="text-transform:uppercase;text-align:center;font-size:34px;letter-spacing:.3em" autocapitalize="characters" autocomplete="off">
+  <div class="c" style="min-height:26px;margin:6px 0">${esc(p.st)}</div>${btn('doJoin', 'Connect')}${btn('cancelnet', 'Back')}`;
+BACK.join = () => ACT.cancelnet();
+ACT.doJoin = () => {
+  const code = ($('#rc').value || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (code.length !== 4) { UI.p.st = 'Enter the 4-character code'; UI.p.code = code; return render(); }
+  if (typeof Peer === 'undefined') { UI.p.st = 'Online link unavailable here'; return render(); }
+  netReset(); UI.p.code = code; UI.p.st = 'Connecting…'; render();
+  let peer; try { peer = new Peer({debug:0}); } catch (e) { UI.p.st = 'Online link is blocked in this view.'; return render(); }
+  NET.peer = peer;
+  peer.on('open', () => { const c = peer.connect(PREFIX + code, {reliable:true, serialization:'json'}); setupConn(c, 'g'); });
+  peer.on('error', e => { if (UI.s === 'join') { UI.p.st = e.type === 'peer-unavailable' ? 'No room with that code' : 'Link error: ' + e.type; render(); } });
+  NET.bt.push(setTimeout(() => { if (UI.s === 'join' && !NET.link) { UI.p.st = 'Timed out. Is the host still waiting?'; render(); } }, 15000));
+};
+function setupConn(c, role) {
+  NET.conn = c; NET.role = role;
+  c.on('open', () => { NET.link = {send: m => { try { c.send(m); } catch (e) {} }, bot:false}; NET.link.send({t:'hello', spec:fighterSpec()}); go('lobby'); });
+  c.on('data', onNet); c.on('close', lost); c.on('error', lost);
+}
+function lost() { if (!NET.link && UI.s !== 'join') return; const had = !!NET.link; netReset(); if (had) { go('home'); say('Link lost'); } }
+ACT.bot = () => {
+  netReset(); NET.role = 'h'; const me = fighterSpec(), f = Math.floor(Math.random() * 7), k = Math.max(1, me.stage), r = () => .9 + Math.random() * .2;
+  NET.opp = cleanSpec({name:'Rival Bot', flame:f, stage:k, hp:me.hp * r(), atk:me.atk * r(), def:me.def * r(), spd:me.spd * r(), boss:{suit:SUITS[Math.floor(Math.random() * 6)], hat:SUITS[Math.floor(Math.random() * 6)], flame:f, shades:true}});
+  NET.link = {bot:true, send:botReceive}; go('lobby');
+};
+SCREENS.lobby = () => {
+  const o = NET.opp; const ok = active().stage >= 1;
+  return `<h2>${NET.link && NET.link.bot ? 'PRACTICE' : 'LINKED'}</h2>
+  ${o ? `<div class="vs"><div class="side">${bossSVG(o.boss)}<div>${esc(o.name)}</div></div><div class="side" style="color:${FL[o.flame].c}">${partnerSVG({flame:o.flame, stage:o.stage})}<div>${SPN[o.flame]}</div></div></div>` : '<div class="c">Waiting for partner info…</div>'}
+  ${btn('chal', 'Turn Battle', 'turn', ok && o ? '' : 'dis')}${btn('chal', 'Real-time Duel', 'rt', ok && o ? '' : 'dis')}${btn('chal', 'Trade', 'trade', o && !NET.link.bot ? '' : 'dis')}${btn('leave', 'Disconnect', '', 'red')}`;
+};
+BACK.lobby = () => ACT.leave();
+ACT.leave = () => { netReset(); go('home'); };
+ACT.chal = mode => {
+  if (!NET.opp) return;
+  if (NET.link.bot) { if (mode === 'trade') return; return startMatch(mode, Math.floor(Math.random() * 2 ** 31)); }
+  NET.link.send({t:'chal', mode, spec:fighterSpec()}); go('wait', {msg:'Waiting for your partner to accept…'});
+};
+SCREENS.wait = p => `<h2>…</h2><div class="c" style="margin:30px 0">${esc(p.msg)}</div>${btn('cancelchal', 'Cancel')}`;
+BACK.wait = () => ACT.cancelchal();
+ACT.cancelchal = () => go('lobby');
+SCREENS.prompt = p => `<h2>CHALLENGE!</h2><div class="c" style="margin:16px 0">${esc(p.from)} wants a<br><b style="color:#fff3c4;font-size:28px">${p.mode === 'turn' ? 'TURN BATTLE' : p.mode === 'rt' ? 'REAL-TIME DUEL' : 'TRADE'}</b></div>${btn('acc', 'Accept')}${btn('dec', 'Decline', '', 'red')}`;
+ACT.acc = () => { if (!PEND) return go('lobby'); NET.opp = PEND.spec; NET.link.send({t:'chal_ok', spec:fighterSpec()}); const m = PEND.mode; PEND = null; go('wait', {msg:'Get ready…'}); };
+ACT.dec = () => { NET.link.send({t:'chal_no'}); PEND = null; go('lobby'); };
+
+function onNet(m) {
+  if (!m || typeof m !== 'object') return;
+  switch (m.t) {
+    case 'hello': NET.opp = cleanSpec(m.spec); if (UI.s === 'lobby') render(); break;
+    case 'chal': {
+      if (['bt', 'br', 'trade', 'prompt', 'result'].includes(UI.s) || (m.mode !== 'trade' && active().stage < 1)) { NET.link.send({t:'chal_no'}); break; }
+      if (!['turn', 'rt', 'trade'].includes(m.mode)) break;
+      PEND = {mode:m.mode, spec:cleanSpec(m.spec)}; go('prompt', {from:PEND.spec.name, mode:m.mode}); beep(900, .2); break; }
+    case 'chal_ok': if (UI.s === 'wait') { NET.opp = cleanSpec(m.spec); const seed = Math.floor(Math.random() * 2 ** 31); NET.link.send({t:'start', mode:UI.p.mode || NET.lastMode, seed}); startMatch(NET.lastMode, seed); } break;
+    case 'chal_no': if (UI.s === 'wait') { go('lobby'); say('Challenge declined'); } break;
+    case 'start': if (UI.s === 'wait') startMatch(m.mode, m.seed | 0); break;
+    case 'mv': if (BT && BT.mode === 'turn' && !BT.over) { const o = BT.me === 'h' ? 'g' : 'h'; if (['attack', 'burst', 'guard', 'order'].includes(m.m) && !BT.choice[o]) BT.choice[o] = m.m; tryResolve(); } break;
+    case 'hit': rtHit(m); break;
+    case 'hp': if (BT && BT.mode === 'rt' && !BT.over) { const o = BT.me === 'h' ? 'g' : 'h'; BT.f[o].hp = clamp(m.hp, 0, BT.f[o].max); if (m.g) rtFloat('BLOCKED', '#6cf', 'o'); else rtFloat('-' + clamp(m.d, 0, 999), '#ffd', 'o'); } break;
+    case 'ko': if (BT && BT.mode === 'rt' && !BT.over) rtEnd(true); break;
+    case 'offer': if (TRD) { TRD.theirs = sanitizeOffer(m.offer); TRD.myOk = TRD.theirOk = false; if (UI.s === 'trade') render(); } break;
+    case 'tok': if (TRD) { TRD.theirOk = true; if (UI.s === 'trade') render(); tryTrade(); } break;
+    case 'tcancel': if (TRD) { TRD = null; go('lobby'); say('Partner left the trade'); } break;
+  }
+}
+// remember challenge mode on the challenger side
+const _chal = ACT.chal; ACT.chal = mode => { NET.lastMode = mode; _chal(mode); };
+
+function startMatch(mode, seed) {
+  if (mode === 'trade') { TRD = {mine:null, theirs:null, myOk:false, theirOk:false}; return go('trade'); }
+  const mine = fighterSpec(), opp = NET.opp, h = NET.role === 'h' ? mine : opp, g = NET.role === 'h' ? opp : mine;
+  const mk = s => ({spec:s, hp:s.hp, max:s.hp, fl:40, guard:false, used:false, buff:0});
+  BT = {mode, me:NET.role, rng:mulberry32(seed), f:{h:mk(h), g:mk(g)}, choice:{}, turn:1, log:['The duel begins!'], over:false, win:null, rewarded:false, cd:0, guardUntil:0, gcd:0, hit:null, floats:[]};
+  go(mode === 'turn' ? 'bt' : 'br');
+  if (mode === 'rt' && NET.link.bot) { NET.bt.push(setInterval(botRtFire, 1150)); }
+}
+
+/* ---------- turn-based battle ---------- */
+const nmOf = (s) => (s === BT.me ? 'Your ' : 'Foe ') + SPN[BT.f[s].spec.flame];
+function fighterView(s) {
+  const f = BT.f[s], F = FL[f.spec.flame];
+  return `<div class="side ${BT.hit === s ? 'hit' : ''}" style="color:${F.c}">${partnerSVG({flame:f.spec.flame, stage:Math.max(1, f.spec.stage)})}<div>${esc(f.spec.name)}</div>${bar('HP', f.hp / f.max * 100, '#e0314b')}${bar('Flame', f.fl, F.c)}</div>`;
+}
+SCREENS.bt = () => {
+  const me = BT.me, op = me === 'h' ? 'g' : 'h', f = BT.f[me], picked = BT.choice[me];
+  const dis = (c) => (picked || BT.over || c) ? 'dis' : '';
+  const html = `<div class="top"><span>Turn ${BT.turn}</span><span>${picked ? 'Waiting for foe…' : 'Choose a move'}</span></div>
+  <div class="vs">${fighterView(op)}${fighterView(me)}</div>
+  <div class="log">${BT.log.map(esc).join('<br>')}</div>
+  <div class="grid">${btn('mv', 'Attack', 'attack', dis())}${btn('mv', 'Burst −40', 'burst', dis(f.fl < 40))}${btn('mv', 'Guard', 'guard', dis())}${btn('mv', 'Boss Order', 'order', dis(f.used))}</div>`;
+  BT.hit = null; return html;
+};
+ACT.mv = m => {
+  if (!BT || BT.over || BT.choice[BT.me]) return; const f = BT.f[BT.me];
+  if (m === 'burst' && f.fl < 40) return; if (m === 'order' && f.used) return;
+  BT.choice[BT.me] = m; NET.link.send({t:'mv', m}); render(); tryResolve();
+};
+function tryResolve() {
+  if (!BT || !BT.choice.h || !BT.choice.g) return;
+  resolveTurn(); render();
+  if (BT.over) NET.bt.push(setTimeout(() => go('result'), 1400));
+}
+function resolveTurn() {
+  const S = BT, r = S.rng, L = [], sides = ['h', 'g'];
+  const ra = r(), rb = r();
+  const first = (S.f.h.spec.spd + ra * 3 >= S.f.g.spec.spd + rb * 3) ? ['h', 'g'] : ['g', 'h'];
+  for (const s of sides) {
+    const f = S.f[s], m = S.choice[s];
+    if (m === 'guard') { f.guard = true; f.fl = Math.min(100, f.fl + 30); L.push(nmOf(s) + ' braces behind a flame wall.'); }
+    else if (m === 'order' && !f.used) { f.used = true; const h = Math.round(f.max * .3); f.hp = Math.min(f.max, f.hp + h); f.buff = .35; L.push(`${f.spec.name} gives an order! ${nmOf(s)} recovers ${h} and surges.`); }
+  }
+  for (const s of first) {
+    const f = S.f[s], m = S.choice[s], o = S.f[s === 'h' ? 'g' : 'h'];
+    if (f.hp <= 0 || o.hp <= 0 || (m !== 'attack' && m !== 'burst')) continue;
+    const burst = m === 'burst' && f.fl >= 40; if (burst) f.fl -= 40;
+    const mult = burst ? typeMult(f.spec.flame, o.spec.flame) : 1, pow = burst ? 1.7 : 1;
+    let d = (f.spec.atk * pow * (1 + f.buff) - o.spec.def * .5) * mult * (.9 + r() * .2); f.buff = 0;
+    d = Math.max(2, Math.round(d)); if (o.guard) d = Math.max(1, Math.round(d * .4));
+    o.hp = Math.max(0, o.hp - d); S.hit = s === 'h' ? 'g' : 'h';
+    L.push(`${nmOf(s)} ${burst ? 'unleashes ' + FL[f.spec.flame].n + ' Flame' : 'strikes'}: ${d}${burst && mult > 1 ? ' ★ Super effective!' : ''}${burst && mult < 1 ? ' (resisted)' : ''}`);
+  }
+  for (const s of sides) { S.f[s].guard = false; S.f[s].fl = Math.min(100, S.f[s].fl + 15); }
+  S.turn++; S.log = L.length ? L : ['…'];
+  S.choice = {};
+  const dead = sides.filter(s => S.f[s].hp <= 0);
+  if (dead.length) { S.over = true; S.win = dead[0] !== S.me; }
+}
+function botPick() { const f = BT.f.g, r = Math.random(); if (!f.used && f.hp < f.max * .45 && r < .5) return 'order'; if (f.fl >= 40 && r < .5) return 'burst'; if (r > .85) return 'guard'; return 'attack'; }
+function botReceive(m) {
+  if (m.t === 'mv' && BT && BT.mode === 'turn') { NET.bt.push(setTimeout(() => { if (BT && !BT.over && !BT.choice.g) { BT.choice.g = botPick(); tryResolve(); } }, 700 + Math.random() * 600)); }
+  if (m.t === 'hit' && BT && BT.mode === 'rt' && !BT.over) {
+    const f = BT.f.g, guarded = Math.random() < .2, d = guarded ? Math.ceil(m.d * .35) : m.d; f.hp = Math.max(0, f.hp - d);
+    NET.bt.push(setTimeout(() => { onNet({t:'hp', hp:f.hp, g:guarded, d}); if (f.hp <= 0) onNet({t:'ko'}); }, 120));
+  }
+}
+
+/* ---------- real-time duel ---------- */
+const meter = t => (Math.sin(t / 260) + 1) * 50;
+SCREENS.br = () => {
+  const me = BT.me, op = me === 'h' ? 'g' : 'h';
+  return `<div class="vs">${fighterView(op)}${fighterView(me)}</div>
+  <div style="position:relative;height:0" id="fl"></div>
+  <div class="meter"><div class="z1"></div><div class="z2"></div><div class="mk" id="mk"></div></div>
+  <div class="row">${btn('fire', 'FIRE')}${btn('guard', 'GUARD')}</div><div class="tiny c" id="cds">Time the marker in the red zone · A = fire · C = guard</div>`;
+};
+MOUNT.br = () => {
+  let raf; const loop = () => {
+    if (UI.s !== 'br' || !BT) return; const now = performance.now(), me = BT.me, op = me === 'h' ? 'g' : 'h';
+    const mk = $('#mk'); if (mk) mk.style.left = meter(now) + '%';
+    const bars = document.querySelectorAll('#lcd .bar b'); // [op hp, op fl, me hp, me fl]
+    if (bars.length >= 4) { bars[0].style.width = BT.f[op].hp / BT.f[op].max * 100 + '%'; bars[2].style.width = BT.f[me].hp / BT.f[me].max * 100 + '%'; bars[1].style.width = bars[3].style.width = '0%'; }
+    const c = $('#cds'); if (c) c.textContent = now < BT.guardUntil ? 'GUARDING!' : now < BT.cd ? 'recharging…' : 'Time the marker in the red zone · A = fire · C = guard';
+    raf = requestAnimationFrame(loop);
+  }; loop(); UI.stop = () => cancelAnimationFrame(raf);
+};
+function rtFloat(txt, col, who) { const box = $('#fl'); if (!box) return; const d = document.createElement('div'); d.className = 'fl'; d.textContent = txt; d.style.color = col; d.style.top = '-110px'; d.style.left = who === 'o' ? '-25%' : '25%'; box.appendChild(d); setTimeout(() => d.remove(), 900); }
+ACT.fire = () => {
+  if (UI.s !== 'br' || !BT || BT.over) return; const now = performance.now(); if (now < BT.cd || now < BT.guardUntil) return;
+  const me = BT.f[BT.me], op = BT.f[BT.me === 'h' ? 'g' : 'h'], d0 = Math.abs(meter(now) - 80);
+  const q = d0 <= 10 ? ['PERFECT!', 1.7, '#ff6b6b'] : d0 <= 30 ? ['Good', 1, '#ffd93a'] : ['Weak', .5, '#aaa'];
+  const mult = typeMult(me.spec.flame, op.spec.flame);
+  const d = Math.max(2, Math.round((me.spec.atk * .55 * q[1] - op.spec.def * .15) * mult * (.9 + Math.random() * .2)));
+  BT.cd = now + 850; beep(q[1] > 1 ? 1000 : 600, .08);
+  rtFloat(q[0] + (mult > 1 ? ' ★' : mult < 1 ? ' ↓' : ''), q[2], 'm');
+  NET.link.send({t:'hit', d});
+};
+ACT.guard = () => { if (UI.s !== 'br' || !BT || BT.over) return; const now = performance.now(); if (now < BT.gcd) return; BT.guardUntil = now + 650; BT.gcd = now + 1700; BT.cd = Math.max(BT.cd, now + 300); beep(300, .1); };
+function rtHit(m) {
+  if (!BT || BT.mode !== 'rt' || BT.over) return;
+  const now = performance.now(), g = now < BT.guardUntil, me = BT.f[BT.me], d = g ? Math.max(1, Math.ceil(clamp(m.d, 0, 999) * .35)) : clamp(m.d, 0, 999);
+  me.hp = Math.max(0, me.hp - d); BT.hit = BT.me; rtFloat(g ? 'BLOCK -' + d : '-' + d, g ? '#6cf' : '#f66', 'm');
+  NET.link.send({t:'hp', hp:me.hp, g, d});
+  if (me.hp <= 0) { NET.link.send({t:'ko'}); rtEnd(false); }
+}
+function botRtFire() {
+  if (!BT || BT.mode !== 'rt' || BT.over || UI.s !== 'br') return;
+  const f = BT.f.g, o = BT.f.h, q = Math.random(), qm = q > .75 ? 1.7 : q > .3 ? 1 : .5;
+  const d = Math.max(2, Math.round((f.spec.atk * .55 * qm - o.spec.def * .15) * typeMult(f.spec.flame, o.spec.flame) * (.9 + Math.random() * .2)));
+  onNet({t:'hit', d});
+}
+function rtEnd(win) { if (BT.over) return; BT.over = true; BT.win = win; rtFloat(win ? 'K.O.!' : 'DOWN', win ? '#ffd93a' : '#f66', 'm'); NET.bt.push(setTimeout(() => go('result'), 1200)); }
+
+/* ---------- result ---------- */
+SCREENS.result = () => {
+  const practice = NET.link && NET.link.bot, win = BT.win;
+  if (!BT.rewarded) {
+    BT.rewarded = true; const p = active();
+    const coins = win ? (practice ? 15 : 40) : (practice ? 5 : 12), xp = win ? (practice ? 10 : 25) : (practice ? 3 : 8);
+    SAVE.coins += coins; p.xp += xp; p.bond = Math.min(100, p.bond + 2); p.hunger = Math.max(5, p.hunger - 8);
+    if (!practice) { if (win) SAVE.wins++; else SAVE.losses++; }
+    BT.reward = `+◈${coins}  +${xp} xp`; persist();
+  }
+  return `<div class="big" style="color:${win ? '#ffd93a' : '#ff6b6b'}">${win ? 'VICTORY' : 'DEFEAT'}</div>
+  <div class="c">${esc(BT.reward)}${practice ? '<div class="tiny">practice rewards are reduced</div>' : ''}</div>
+  <div class="vs"><div class="side">${win ? partnerSVG({flame:active().flame, stage:Math.max(1, active().stage)}) : partnerSVG({flame:active().flame, stage:Math.max(1, active().stage)})}</div></div>
+  ${btn('rlobby', 'Back to lobby')}${btn('leave', 'Disconnect', '', 'red')}`;
+};
+ACT.rlobby = () => { BT = null; go('lobby'); };
+BACK.result = () => ACT.rlobby();
+
+/* ---------- trade ---------- */
+function sanitizeOffer(o) {
+  if (!o || typeof o !== 'object') return null;
+  if (o.kind === 'coins') return {kind:'coins', n:clamp(o.n | 0, 0, 100)};
+  if (o.kind === 'item' && ITEMS[o.id]) return {kind:'item', id:o.id};
+  if (o.kind === 'partner' && o.p) { const p = o.p; return {kind:'partner', p:{id:uid(), flame:clamp(p.flame | 0, 0, 6), stage:clamp(p.stage | 0, 0, 3), xp:clamp(p.xp, 0, 999), hunger:clamp(p.hunger, 5, 100), energy:clamp(p.energy, 0, 100), bond:clamp(p.bond, 0, 100), hatch:0, t:{hp:clamp(p.t && p.t.hp, 0, 60), atk:clamp(p.t && p.t.atk, 0, 60), def:clamp(p.t && p.t.def, 0, 60), spd:clamp(p.t && p.t.spd, 0, 60)}}}; }
+  return null;
+}
+const offerTxt = o => !o ? '— nothing yet —' : o.kind === 'coins' ? `◈ ${o.n} coins` : o.kind === 'item' ? ITEMS[o.id].n : `${o.p.stage ? SPN[o.p.flame] : 'Egg'} (${STAGES[o.p.stage]}, ${FL[o.p.flame].n})`;
+SCREENS.trade = () => {
+  const T = TRD;
+  return `<h2>TRADE</h2>
+  <div class="lbl">You offer ${T.myOk ? '✔ confirmed' : ''}</div><div class="log" style="min-height:0">${esc(offerTxt(T.mine))}</div>
+  <div class="lbl">${esc(NET.opp.name)} offers ${T.theirOk ? '✔ confirmed' : ''}</div><div class="log" style="min-height:0">${esc(offerTxt(T.theirs))}</div>
+  ${btn('tconfirm', 'Confirm trade', '', (T.mine || T.theirs) && !T.myOk ? '' : 'dis')}
+  <div class="lbl">Pick what to offer</div>
+  <div class="row">${[10, 25, 50].map(n => btn('toffer', '◈' + n, 'coins:' + n, SAVE.coins >= n ? '' : 'dis')).join('')}</div>
+  ${Object.keys(ITEMS).filter(i => SAVE.items[i] > 0).map(i => btn('toffer', `${ITEMS[i].n} ×${SAVE.items[i]}`, 'item:' + i)).join('')}
+  ${SAVE.partners.length > 1 ? SAVE.partners.map((p, i) => i === SAVE.active ? '' : btn('toffer', `Partner: ${p.stage ? SPN[p.flame] : 'Egg'} (${STAGES[p.stage]})`, 'partner:' + p.id)).join('') : '<div class="tiny c">You need a spare partner in your box to trade one.</div>'}
+  ${btn('tleave', 'Leave trade', '', 'red')}`;
+};
+BACK.trade = () => ACT.tleave();
+ACT.toffer = v => {
+  const [k, x] = v.split(':'); let o = null;
+  if (k === 'coins') o = {kind:'coins', n:+x};
+  if (k === 'item') o = {kind:'item', id:x};
+  if (k === 'partner') { const p = SAVE.partners.find(q => q.id === x); if (p) o = {kind:'partner', p}; }
+  TRD.mine = o; TRD.myOk = TRD.theirOk = false; NET.link.send({t:'offer', offer:o}); render();
+};
+ACT.tconfirm = () => { TRD.myOk = true; NET.link.send({t:'tok'}); render(); tryTrade(); };
+ACT.tleave = () => { NET.link && NET.link.send({t:'tcancel'}); TRD = null; go('lobby'); };
+function tryTrade() {
+  const T = TRD; if (!T || !T.myOk || !T.theirOk) return;
+  const gets = T.theirs, gives = T.mine;
+  if (gets && gets.kind === 'partner' && SAVE.partners.length - (gives && gives.kind === 'partner' ? 1 : 0) >= 6) { T.myOk = false; return say('Your box is full'); }
+  if (gives) {
+    if (gives.kind === 'coins') { if (SAVE.coins < gives.n) { T.myOk = false; return say('Not enough coins'); } SAVE.coins -= gives.n; }
+    if (gives.kind === 'item') { if (!SAVE.items[gives.id]) { T.myOk = false; return say('Item gone'); } SAVE.items[gives.id]--; }
+    if (gives.kind === 'partner') { const i = SAVE.partners.findIndex(q => q.id === gives.p.id); if (i < 0 || SAVE.partners.length < 2) { T.myOk = false; return say('Cannot trade that partner'); } const act = SAVE.partners[SAVE.active].id; SAVE.partners.splice(i, 1); SAVE.active = Math.max(0, SAVE.partners.findIndex(q => q.id === act)); }
+  }
+  if (gets) {
+    if (gets.kind === 'coins') SAVE.coins += gets.n;
+    if (gets.kind === 'item') SAVE.items[gets.id]++;
+    if (gets.kind === 'partner') SAVE.partners.push(gets.p);
+  }
+  persist(); TRD = null; NET.link.send({t:'hello', spec:fighterSpec()}); go('lobby'); say('Trade complete!'); beep(1200, .2);
+}
+
+/* ---------- boot ---------- */
+if (!SAVE) go('setup', {}); else go('home');
+setInterval(() => { if (SAVE && UI.s === 'home') render(); }, 60000);
+if (window.visualViewport) { /* keep layout stable when keyboard opens */ }
+
+</script>
+</body>
+</html>
