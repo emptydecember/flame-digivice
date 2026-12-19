@@ -50,7 +50,7 @@ input.txt{width:100%;background:#120d08;color:var(--ink);border:1px solid #5a461
 .log{min-height:72px;font-size:18px;color:var(--ink);border:1px solid #3a2e14;border-radius:6px;padding:4px 6px;margin:6px 0;background:#0a0705}
 .big{font-family:Cinzel,serif;font-size:32px;text-align:center;letter-spacing:.1em;margin:14px 0}
 .meter{position:relative;height:30px;background:#17110b;border:2px solid #5a4617;border-radius:6px;margin:8px 0;overflow:hidden}
-.meter .z1{position:absolute;left:50%;width:50%;top:0;bottom:0;background:#d4af3730}.meter .z2{position:absolute;left:70%;width:20%;top:0;bottom:0;background:#e0314b88}
+.meter .z1{position:absolute;left:50%;width:50%;top:0;bottom:0;background:#d4af3730}.meter .z2{position:absolute;left:68%;width:24%;top:0;bottom:0;background:#e0314b88}
 .meter .mk{position:absolute;top:0;bottom:0;width:6px;background:#fff3c4;box-shadow:0 0 8px #fff;margin-left:-3px}
 .fl{position:absolute;left:0;right:0;text-align:center;pointer-events:none;font-family:Cinzel,serif;font-weight:800;font-size:24px;animation:up .9s forwards}
 @keyframes up{to{transform:translateY(-50px);opacity:0}}
@@ -212,8 +212,14 @@ const bar = (l, v, c) => `<div class="bar" style="--c:${c}"><span>${l}</span><i>
 let AC = null;
 function beep(f, d) { try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); const o = AC.createOscillator(), g = AC.createGain(); o.type = 'square'; o.frequency.value = f || 660; g.gain.value = .04; o.connect(g); g.connect(AC.destination); o.start(); o.stop(AC.currentTime + (d || .06)); } catch (e) {} }
 
+let lastPD = {a:'', t:0};
+document.addEventListener('pointerdown', e => {
+  const t = e.target.closest('[data-a=focusTap],[data-a=fire],[data-a=guard]'); if (!t) return;
+  lastPD = {a:t.dataset.a, t:Date.now()}; ACT[t.dataset.a](); beep(740, .04);
+}, true);
 document.addEventListener('click', e => {
   const t = e.target.closest('[data-a]'); if (!t || t.classList.contains('dis')) return;
+  if (t.dataset.a === lastPD.a && Date.now() - lastPD.t < 700) return;
   beep(740, .05);
   const fn = ACT[t.dataset.a]; if (fn) fn(t.dataset.v, t);
 });
@@ -328,18 +334,19 @@ SCREENS.guide = () => `<h2>FLAME GUIDE</h2>
 SCREENS.train = () => { const p = active(); return `<h2>TRAIN</h2>${bar('Energy', p.energy, '#3aa0ff')}<div class="tiny c">Costs 20 energy. Pick a stat to push.${SAVE.items.weights ? ' Weights ready (×2).' : ''}</div>
   ${[['hp', 'Vitality (HP)'], ['atk', 'Power (ATK)'], ['def', 'Guard (DEF)'], ['spd', 'Speed (SPD)']].map(([k, n]) => btn('tstart', `${n} · now +${p.t[k]}`, k, p.energy >= 20 && p.hunger >= 10 ? '' : 'dis')).join('')}${btn('go', 'Back', 'home')}`; };
 const TP = {};
+const trainPos = t => (Math.sin(t / 430) + 1) * 50;
 ACT.tstart = k => { Object.assign(TP, {stat:k, round:0, pts:0, hits:0, c:50, w:14, msg:'Tap when the marker is in the red zone!', done:false}); newRound(); go('tp'); };
-function newRound() { TP.c = 20 + Math.random() * 60; TP.w = SAVE.items.weights ? 17 : 13; }
+function newRound() { TP.c = 20 + Math.random() * 60; TP.w = SAVE.items.weights ? 22 : 18; }
 SCREENS.tp = () => `<h2>FLAME FOCUS ${Math.min(TP.round + 1, 5)}/5</h2>
   <div class="c" style="height:120px">${partnerSVG(active())}</div>
   <div class="meter" id="tm"><div class="z1" id="tz" style="left:${TP.c - TP.w}%;width:${TP.w * 2}%;background:#e0314b88"></div><div class="mk" id="tk"></div></div>
   <div class="c" id="tmsg">${esc(TP.msg)}</div>${btn('focusTap', TP.done ? 'Finish' : 'FOCUS!')}`;
-MOUNT.tp = () => { let raf; const loop = () => { if (UI.s !== 'tp') return; const m = (Math.sin(performance.now() / 230) + 1) * 50; TP.m = m; const k = $('#tk'); if (k) k.style.left = m + '%'; raf = requestAnimationFrame(loop); }; loop(); UI.stop = () => cancelAnimationFrame(raf); };
+MOUNT.tp = () => { let raf; const loop = () => { if (UI.s !== 'tp') return; const m = trainPos(performance.now()); TP.m = m; const k = $('#tk'); if (k) k.style.left = m + '%'; raf = requestAnimationFrame(loop); }; loop(); UI.stop = () => cancelAnimationFrame(raf); };
 ACT.focusTap = () => {
   if (UI.s !== 'tp') return;
   if (TP.done) return finishTrain();
-  const d = Math.abs(TP.m - TP.c); let r = 'miss';
-  if (d <= TP.w / 3) { TP.pts += 2; TP.hits++; r = 'PERFECT'; } else if (d <= TP.w) { TP.pts += 1; TP.hits++; r = 'Good'; }
+  const d = Math.abs(trainPos(performance.now()) - TP.c); let r = 'miss';
+  if (d <= TP.w / 2.2) { TP.pts += 2; TP.hits++; r = 'PERFECT'; } else if (d <= TP.w) { TP.pts += 1; TP.hits++; r = 'Good'; }
   TP.round++; TP.msg = r === 'miss' ? 'Missed.' : r + '!';
   if (TP.round >= 5) { TP.done = true; TP.msg = `Done! ${TP.pts} point(s).`; render(); return; }
   newRound(); const z = $('#tz'); if (z) { z.style.left = (TP.c - TP.w) + '%'; z.style.width = TP.w * 2 + '%'; } const m = $('#tmsg'); if (m) m.textContent = TP.msg;
@@ -516,7 +523,7 @@ function botReceive(m) {
 }
 
 /* ---------- real-time duel ---------- */
-const meter = t => (Math.sin(t / 260) + 1) * 50;
+const meter = t => (Math.sin(t / 380) + 1) * 50;
 SCREENS.br = () => {
   const me = BT.me, op = me === 'h' ? 'g' : 'h';
   return `<div class="vs">${fighterView(op)}${fighterView(me)}</div>
@@ -538,7 +545,7 @@ function rtFloat(txt, col, who) { const box = $('#fl'); if (!box) return; const 
 ACT.fire = () => {
   if (UI.s !== 'br' || !BT || BT.over) return; const now = performance.now(); if (now < BT.cd || now < BT.guardUntil) return;
   const me = BT.f[BT.me], op = BT.f[BT.me === 'h' ? 'g' : 'h'], d0 = Math.abs(meter(now) - 80);
-  const q = d0 <= 10 ? ['PERFECT!', 1.7, '#ff6b6b'] : d0 <= 30 ? ['Good', 1, '#ffd93a'] : ['Weak', .5, '#aaa'];
+  const q = d0 <= 12 ? ['PERFECT!', 1.7, '#ff6b6b'] : d0 <= 30 ? ['Good', 1, '#ffd93a'] : ['Weak', .5, '#aaa'];
   const mult = typeMult(me.spec.flame, op.spec.flame);
   const d = Math.max(2, Math.round((me.spec.atk * .55 * q[1] - op.spec.def * .15) * mult * (.9 + Math.random() * .2)));
   BT.cd = now + 850; beep(q[1] > 1 ? 1000 : 600, .08);
