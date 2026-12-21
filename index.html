@@ -69,6 +69,9 @@ input.txt{width:100%;background:#120d08;color:var(--ink);border:1px solid #5a461
 .zz{animation:zz 2s ease-in-out infinite}@keyframes zz{50%{transform:translateY(-5px);opacity:.5}}
 .bar i{height:13px;border-radius:7px}.bar b{border-radius:7px;background:linear-gradient(var(--c),color-mix(in srgb,var(--c) 60%,#000))}
 .opt{border-radius:12px;font-size:22px}
+.sk{border:1px solid #3a2e14;border-radius:8px;padding:4px 6px;margin:4px 0;background:#120d08}.sk b{color:#fff3c4}
+.opt.job{text-align:left;padding:6px 8px}.opt.job b,.opt.job small{text-align:left}.opt.sel{outline:2px solid #fff3c4;background:#2a1e0a}
+.row.wrap{flex-wrap:wrap}.row.wrap>*{flex:1 1 45%}.opt.sk2{font-size:18px;padding:5px 3px}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -106,19 +109,144 @@ const ITEMS = {
   treat:  {n:'Meat Treat',    cost:10, d:'+30 belly, +3 xp'},
   candy:  {n:'Flame Candy',   cost:8,  d:'+10 belly, +15 energy, +3 bond'},
   weights:{n:'Training Weights', cost:30, d:'next training gives x2'},
-  charm:  {n:'Flame Charm',   cost:60, d:'+50 xp'}
+  charm:  {n:'Flame Charm',   cost:60, d:'+50 xp'},
+  scroll: {n:'Job Reset Scroll', cost:400, d:'resets jobs and skills'}
 };
 const PREFIX = 'flamedigivice-v1-';
 
+/* ---------- levels, jobs, skills ---------- */
+const TIER_LV = [10, 30, 60, 90], MAXLV = 100, TIER_MUL = [1, 1.1, 1.25, 1.5];
+const xpNeed = lv => Math.round(10 + 1.5 * lv);
+const stageOfLv = lv => lv < 1 ? 0 : lv < 10 ? 1 : lv < 60 ? 2 : 3;
+const rankCost = r => r <= 5 ? 1 : 2;
+let LVMSG = '';
+const TPL = {
+  A:{a:{cost:25, d:1.3, crit:.15}, p:{atk:.8, crit:.6}, b:{atk:6, spd:6}},
+  B:{a:{cost:25, d:1.1, weak:.25}, p:{spd:1, regen:.5}, b:{spd:6, hp:4}},
+  C:{a:{cost:25, guard:1, heal:.08}, p:{hp:1.2, def:1}, b:{hp:8, def:8}},
+  A1:{a:[{cost:35, d:1.9, crit:.25}, {cost:45, d:2.4, crit:.3, pierce:.3}, {cost:70, d:3, crit:.5, pierce:.5}], p:[{crit:.8, atk:.8}, {crit:.9, atk:1}, {crit:1, atk:1.2}], b:{atk:8, spd:4}},
+  A2:{a:[{cost:35, hits:3, d:.55}, {cost:45, hits:4, d:.6, ls:.15}, {cost:70, hits:5, d:.7, ls:.3}], p:[{spd:1.2, dr:.5}, {spd:1.3, dr:.6}, {spd:1.4, dr:.7}], b:{spd:9, atk:3}},
+  B1:{a:[{cost:35, d:1.2, weak:.4, drain:15}, {cost:45, d:1.6, weak:.5, drain:25}, {cost:70, d:2.6, weak:.7, drain:50}], p:[{regen:.7, atk:.6}, {regen:.8, atk:.7}, {regen:.9, atk:.8}], b:{atk:5, spd:5}},
+  B2:{a:[{cost:30, d:1.3, guard:1, ls:.3}, {cost:40, d:1.7, guard:1, ls:.4}, {cost:70, d:2.6, guard:1, ls:.6}], p:[{dr:.7, spd:.8}, {dr:.8, spd:.9}, {dr:.9, spd:1}], b:{spd:6, def:4, hp:4}},
+  C1:{a:[{cost:30, guard:1, buff:.4}, {cost:40, guard:1, buff:.6, heal:.1}, {cost:70, guard:1, heal:.35, buff:1, d:1.5}], p:[{def:1.3, dr:.7}, {def:1.4, dr:.8}, {def:1.5, dr:.9}], b:{def:12, hp:6}},
+  C2:{a:[{cost:35, heal:.28, fl:10}, {cost:45, heal:.4, fl:20, buff:.2}, {cost:70, heal:.7, fl:40, buff:.5, d:1}], p:[{hp:1.5, regen:.6}, {hp:1.6, regen:.7}, {hp:1.8, regen:.8}], b:{hp:14, def:4}}
+};
+const CLOUDN = {
+  A:['Cloud Scout', 'Fast and sharp, rides the wind.', 'Gust Slash', 'Light Paws'],
+  B:['Fog Weaver', 'Spins fog to confuse and drain foes.', 'Fog Snare', 'Calm Mind'],
+  C:['Cotton Guard', 'A fluffy wall that protects the family.', 'Cotton Wall', 'Fluffy Hide'],
+  A1:[['Gale Raider', 'Hits hard and often crits.', 'Cyclone Rend', 'Keen Edge'], ['Thunderhead Striker', 'Storm clouds charge every blow.', 'Thunderhead Crash', 'Static Charge'], ['Tempest Executioner', 'Delivers one final verdict from the eye of the storm.', 'Eye-of-the-Storm Verdict', 'Stormborn']],
+  A2:[['Phantom Dancer', 'Many fast strikes, hard to pin down.', 'Mirage Flurry', 'Wisp Step'], ['Mirage Duelist', 'Afterimages strike alongside the dancer.', 'Hall of Afterimages', 'Lingering Haze'], ['Mirage Sovereign', 'A thousand reflections strike at once.', 'Thousand Reflections', 'Crown of Illusions']],
+  B1:[['Fog Strategist', 'Smothers foes and steals their flame.', 'Smothering Mist', 'Cold Reckoning'], ['Haze Commander', 'Blinding haze turns the fight.', 'Blinding Haze', 'Command Presence'], ['Whiteout Overlord', 'A total whiteout silences the field.', 'Total Whiteout', 'Frozen Silence']],
+  B2:[['Echo Illusionist', 'Decoys and echoes that hit back.', 'Decoy Echo', 'Hollow Reply'], ['Mirror Trickster', 'Reflects harm and steals life.', 'Reflect Trick', 'Funhouse Guard'], ['Hall-of-Mirrors Maestro', 'Conducts a grand concerto of mirrors.', 'Grand Mirror Concerto', 'Encore']],
+  C1:[['Nimbus Warden', 'Stacks clouds into a thick shield.', 'Nimbus Barrier', 'Stacked Clouds'], ['Stormwall Sentinel', 'An iron wall of thunder.', 'Stormwall Stance', 'Thunder Plating'], ['Skyfortress Paragon', 'Calls down a fortress from the sky.', 'Skyfortress Descends', 'Unbreakable Sky']],
+  C2:[['Rainmaker Medic', 'Gentle rain that mends wounds.', 'Gentle Rain', 'Soft Mending'], ['Silver-Lining Healer', 'Hope breaks through every storm.', 'Silver Lining', 'Hopeful Mist'], ['Halcyon Saint', 'Calm that heals the whole family.', 'Halcyon Blessing', 'Eternal Calm']]
+};
+const GEN = {A:['Striker'], B:['Mystic'], C:['Guardian'], A1:['Duelist', 'Blademaster', 'Executioner'], A2:['Slayer', 'Shadowblade', 'Reaper'], B1:['Tactician', 'Commander', 'Overlord'], B2:['Channeler', 'Archmage', 'Sage'], C1:['Bulwark', 'Fortress', 'Paragon'], C2:['Medic', 'Priest', 'Saint']};
+const GENA = {A:['Slash', 'Rend', 'Barrage', 'Verdict'], B:['Snare', 'Haze', 'Mirage', 'Whiteout'], C:['Wall', 'Barrier', 'Stance', 'Bastion']};
+const GDESC = {A:'Fast and sharp.', B:'Controls the fight.', C:'Protects the family.'};
+const JOBS = {}, SK = {}, TREE = [];
+function mkJob(f, id, tier, parent, code, nm) {
+  const T = TPL[code], a = tier === 0 ? T.a : T.a[tier - 1], pa = tier === 0 ? T.p : T.p[tier - 1];
+  JOBS[id] = {id, flame:f, tier, parent, code, branch:code[0], name:nm[0], desc:nm[1], bon:T.b, skills:[id + ':a', id + ':p']};
+  SK[id + ':a'] = {id:id + ':a', job:id, kind:'a', name:nm[2], cost:a.cost, eff:a, tier, ult:tier === 3, max:tier === 3 ? 5 : 8};
+  SK[id + ':p'] = {id:id + ':p', job:id, kind:'p', name:nm[3], pass:pa, tier, max:8};
+}
+(function buildTrees() {
+  for (let f = 0; f < 7; f++) {
+    const F = FL[f].n, cloud = f === 5, T = {roots:[], kids:{}};
+    const nm = (code, tier) => cloud ? (tier === 0 ? CLOUDN[code] : CLOUDN[code][tier - 1]) : (() => { const w = GEN[code][tier === 0 ? 0 : tier - 1], b = code[0]; return [F + ' ' + w, GDESC[b] + ' (' + F + ' path)', F + ' ' + GENA[b][tier], w + ' Focus']; })();
+    for (const b of ['A', 'B', 'C']) {
+      const r = `f${f}_${b}`; mkJob(f, r, 0, null, b, nm(b, 0)); T.roots.push(r); T.kids[r] = [];
+      for (const n of [1, 2]) {
+        const c = b + n, id2 = `f${f}_${c}`, id3 = id2 + '_3', id4 = id2 + '_4';
+        mkJob(f, id2, 1, r, c, nm(c, 1)); mkJob(f, id3, 2, id2, c, nm(c, 2)); mkJob(f, id4, 3, id3, c, nm(c, 3));
+        T.kids[r].push(id2); T.kids[id2] = [id3]; T.kids[id3] = [id4];
+      }
+    }
+    TREE[f] = T;
+  }
+})();
+function effText(e) {
+  const o = [], pc = x => Math.round(x * 100);
+  if (e.hits) o.push(`${e.hits} hits × ${pc(e.d || 1)}%`); else if (e.d) o.push(`${pc(e.d)}% damage`);
+  if (e.crit) o.push(`+${pc(e.crit)}% crit`); if (e.pierce) o.push(`ignores ${pc(e.pierce)}% DEF`); if (e.ls) o.push(`${pc(e.ls)}% lifesteal`);
+  if (e.heal) o.push(`heals ${pc(e.heal)}% HP`); if (e.guard) o.push('guards'); if (e.buff) o.push(`next hit +${pc(e.buff)}%`);
+  if (e.weak) o.push(`foe −${pc(e.weak)}% dmg`); if (e.drain) o.push(`drains ${e.drain} flame`); if (e.fl) o.push(`+${e.fl} flame`);
+  return o.join(', ');
+}
+function passText(p, r) {
+  const m = {hp:'HP', atk:'ATK', def:'DEF', spd:'SPD', crit:'crit', regen:'flame/turn', dr:'dmg reduction'};
+  return Object.keys(p).map(k => `+${+(p[k] * (r || 1)).toFixed(1)}${k === 'regen' ? '' : '%'} ${m[k]}`).join(', ') + (r ? '' : ' per rank');
+}
+function scaleEff(e, r) { const o = {...e}, m = 1 + .1 * (r - 1); if (o.d) o.d = +(o.d * m).toFixed(2); if (o.heal) o.heal = +(o.heal * m).toFixed(3); return o; }
+const jobName = p => p.job.length ? JOBS[p.job[p.job.length - 1]].name : (p.lv >= 1 ? 'Beginner' : 'Egg');
+function availJobs(p) { const t = p.job.length; if (p.lv < 1 || t >= 4 || p.lv < TIER_LV[t]) return []; return t === 0 ? TREE[p.flame].roots : (TREE[p.flame].kids[p.job[t - 1]] || []); }
+const earnedSP = p => Math.max(0, p.lv - 1) + 3 * p.job.length;
+function spentSP(p) { let s = 0; for (const id in p.sk) for (let r = 1; r <= p.sk[id]; r++) s += rankCost(r); return s; }
+const freeSP = p => earnedSP(p) - spentSP(p);
+function cleanJobs(f, lv, arr) {
+  const out = []; if (!Array.isArray(arr)) return out;
+  for (let t = 0; t < 4 && t < arr.length; t++) { const j = JOBS[arr[t]]; if (!j || j.flame !== f || j.tier !== t || lv < TIER_LV[t] || (t > 0 && j.parent !== out[t - 1])) break; out.push(arr[t]); }
+  return out;
+}
+function cleanSkills(q, sk, eq) {
+  const ids = q.job.flatMap(j => JOBS[j].skills); q.sk = {};
+  for (const id of ids) { const r = clamp(sk && sk[id], 0, SK[id].max) | 0; if (r) q.sk[id] = r; }
+  if (spentSP(q) > earnedSP(q)) q.sk = {};
+  q.eq = (Array.isArray(eq) ? eq : []).filter((id, i, a) => SK[id] && SK[id].kind === 'a' && q.sk[id] && a.indexOf(id) === i).slice(0, 3);
+}
+function ensureP(p) {
+  if (p.lv === undefined) { p.lv = [0, 1, 10, 60][p.stage | 0] || 0; p.xp = 0; }
+  p.job = Array.isArray(p.job) ? p.job : []; p.sk = p.sk || {}; p.eq = p.eq || []; p.stage = stageOfLv(p.lv); return p;
+}
+function cleanPartner(p) {
+  p = p || {}; const q = newPartner(clamp(p.flame | 0, 0, 6)), t = p.t || {};
+  q.lv = clamp(p.lv | 0, 0, MAXLV); q.xp = clamp(p.xp, 0, 999); q.hunger = clamp(p.hunger, 5, 100); q.energy = clamp(p.energy, 0, 100); q.bond = clamp(p.bond, 0, 100);
+  q.t = {hp:clamp(t.hp, 0, 80), atk:clamp(t.atk, 0, 80), def:clamp(t.def, 0, 80), spd:clamp(t.spd, 0, 80)};
+  q.job = cleanJobs(q.flame, q.lv, p.job); cleanSkills(q, p.sk, p.eq); q.stage = stageOfLv(q.lv); return q;
+}
+function cleanSrc(s) {
+  s = s || {}; const q = cleanPartner({flame:s.flame, lv:Math.max(1, s.lv | 0), t:s.t, job:s.job, sk:s.sk, eq:s.eq});
+  return {name:String(s.name || 'Rival').slice(0, 12), flame:q.flame, lv:q.lv, t:q.t, job:q.job, sk:q.sk, eq:q.eq, hf:s.hf === .85 ? .85 : 1, syn:!!s.syn, boss:cleanBoss(s.boss)};
+}
+function passiveTotals(src) {
+  const T = {hp:0, atk:0, def:0, spd:0, crit:0, regen:0, dr:0};
+  for (const j of src.job) { const b = JOBS[j].bon; for (const k in b) T[k] += b[k]; }
+  for (const id in src.sk) { const s = SK[id]; if (s.kind !== 'p') continue; for (const k in s.pass) T[k] += s.pass[k] * src.sk[id] * TIER_MUL[s.tier]; }
+  return T;
+}
+function buildSpec(src, cap) {
+  const lv = cap ? Math.min(src.lv, cap) : src.lv, P = passiveTotals(src), t = src.t, hf = src.hf;
+  const hp = (60 + lv * 3.8 + t.hp * 4) * (1 + P.hp / 100) * hf, atk = (10 + lv * .75 + t.atk * 1.5) * (1 + P.atk / 100) * hf * (src.syn ? 1.1 : 1);
+  const def = (6 + lv * .4 + t.def * 1.2) * (1 + P.def / 100) * hf, spd = (8 + lv * .3 + t.spd * 1.2) * (1 + P.spd / 100) * hf;
+  return {name:src.name, flame:src.flame, lv, stage:stageOfLv(src.lv), jobs:src.job, sk:src.sk, eq:src.eq, hp:Math.round(hp), atk:Math.round(atk), def:Math.round(def), spd:Math.round(spd), crit:Math.min(.6, P.crit / 100), dr:Math.min(.45, P.dr / 100), regen:P.regen, boss:src.boss};
+}
+function autoBuild(f, lv) {
+  const q = {name:'Rival Bot', flame:f, lv, t:{hp:lv / 10 | 0, atk:lv / 10 | 0, def:lv / 10 | 0, spd:lv / 10 | 0}, job:[], sk:{}, eq:[], hf:1, syn:false, boss:{suit:SUITS[Math.floor(Math.random() * 6)], hat:SUITS[Math.floor(Math.random() * 6)], flame:f, shades:true}};
+  let kids = TREE[f].roots;
+  for (let t = 0; t < 4 && lv >= TIER_LV[t] && kids.length; t++) { const id = kids[Math.floor(Math.random() * kids.length)]; q.job.push(id); kids = TREE[f].kids[id] || []; }
+  let sp = earnedSP(q), g = 0; const ids = q.job.flatMap(j => JOBS[j].skills);
+  while (sp > 0 && ids.length && g++ < 600) { const id = ids[g % ids.length], r = (q.sk[id] || 0) + 1; if (r > SK[id].max || rankCost(r) > sp) continue; q.sk[id] = r; sp -= rankCost(r); }
+  q.eq = ids.filter(id => SK[id].kind === 'a').slice(-3); return q;
+}
+function addXp(p, n) {
+  if (p.lv < 1) return 0; let ups = 0; p.xp += n;
+  while (p.lv < MAXLV && p.xp >= xpNeed(p.lv)) { p.xp -= xpNeed(p.lv); p.lv++; ups++; }
+  if (p.lv >= MAXLV) p.xp = 0; p.stage = stageOfLv(p.lv);
+  if (ups) { LVMSG = 'Level up! Lv ' + p.lv + (availJobs(p).length ? ' · job available!' : ''); fx('⭐', 6); beep(1000, .15); }
+  return ups;
+}
+
 /* ---------- save ---------- */
 const KEY = 'flame-digivice-v1';
-function loadSave() { try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.v === 1) return s; } catch (e) {} return null; }
-let SAVE = loadSave();
+function loadSave() { try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.v === 1) { s.partners.forEach(ensureP); s.items = Object.assign({treat:0, candy:0, weights:0, charm:0, scroll:0}, s.items); return s; } } catch (e) {} return null; }
 function persist() { try { localStorage.setItem(KEY, JSON.stringify(SAVE)); } catch (e) {} }
-function newPartner(flame) { return {id:uid(), flame, stage:0, xp:0, hunger:80, energy:100, bond:0, hatch:0, t:{hp:0, atk:0, def:0, spd:0}}; }
+function newPartner(flame) { return {id:uid(), flame, stage:0, lv:0, xp:0, job:[], sk:{}, eq:[], hunger:80, energy:100, bond:0, hatch:0, t:{hp:0, atk:0, def:0, spd:0}}; }
 function newSave(name, boss, flame) {
-  return {v:1, name, boss, partners:[newPartner(flame)], active:0, coins:120, items:{treat:3, candy:2, weights:1, charm:0}, wins:0, losses:0, last:Date.now()};
+  return {v:1, name, boss, partners:[newPartner(flame)], active:0, coins:120, items:{treat:3, candy:2, weights:1, charm:0, scroll:0}, wins:0, losses:0, last:Date.now()};
 }
+let SAVE = loadSave();
 const active = () => SAVE.partners[SAVE.active] || SAVE.partners[0];
 function tick() {
   const now = Date.now(), min = (now - SAVE.last) / 60000;
@@ -127,22 +255,11 @@ function tick() {
   for (const p of SAVE.partners) { p.hunger = Math.max(5, p.hunger - Math.min(min / 4, 60)); p.energy = Math.min(100, p.energy + min * 2); }
   persist();
 }
-function stats(p) {
-  const t = p.t, k = p.stage, f = p.hunger < 25 ? .85 : 1;
-  return {hp: Math.round((70 + k * 30 + t.hp * 4) * f), atk: Math.round((12 + k * 7 + t.atk * 1.5) * f), def: Math.round((8 + k * 5 + t.def * 1.2) * f), spd: Math.round((10 + k * 4 + t.spd * 1.2) * f)};
-}
-function fighterSpec() {
-  const p = active(), s = stats(p), b = SAVE.boss, syn = b.flame === p.flame;
-  return {name: SAVE.name, flame: p.flame, stage: p.stage, hp: s.hp, atk: Math.round(s.atk * (syn ? 1.1 : 1)), def: s.def, spd: s.spd, boss: b};
-}
+function fighterSrc() { const p = active(); return {name:SAVE.name, flame:p.flame, lv:Math.max(1, p.lv), t:{...p.t}, job:[...p.job], sk:{...p.sk}, eq:[...p.eq], hf:p.hunger < 25 ? .85 : 1, syn:SAVE.boss.flame === p.flame, boss:SAVE.boss}; }
 function cleanBoss(b) {
   const hex = (v, d) => (typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v)) ? v : d;
   b = b || {};
-  return {suit: hex(b.suit, SUITS[0]), hat: hex(b.hat, SUITS[0]), flame: clamp(b.flame | 0, 0, 6), shades: !!b.shades};
-}
-function cleanSpec(s) {
-  s = s || {};
-  return {name: String(s.name || 'Rival').slice(0, 12), flame: clamp(s.flame | 0, 0, 6), stage: clamp(s.stage | 0, 0, 3), hp: clamp(s.hp, 20, 400), atk: clamp(s.atk, 3, 200), def: clamp(s.def, 1, 200), spd: clamp(s.spd, 1, 200), boss: cleanBoss(s.boss)};
+  return {suit:hex(b.suit, SUITS[0]), hat:hex(b.hat, SUITS[0]), flame:clamp(b.flame | 0, 0, 6), shades:!!b.shades};
 }
 const typeMult = (a, b) => { const d = (b - a + 7) % 7; return (d === 1 || d === 2) ? 1.4 : (d === 5 || d === 6) ? .7 : 1; };
 function mulberry32(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
@@ -182,6 +299,36 @@ function mouthSVG(mood, cx, cy) {
   if (mood === 'hurt') return `<path d="M${cx - 6} ${cy + 3} q2 -4 4 0 t4 0 t4 0" ${st}/>`;
   if (mood === 'sad') return `<path d="M${cx - 5} ${cy + 4} q5 -5 10 0" ${st}/>`;
   return `<path d="M${cx - 6} ${cy} q3 5 6 0 q3 5 6 0" ${st}/>`;
+}
+function jobArt(p, g) {
+  const J = p.job || []; if (!J.length) return {back:'', body:'', front:''};
+  const {hy, hry, hrx, brx, bry, by, c} = g, br = JOBS[J[0]].branch, lin = J.length > 1 ? JOBS[J[1]].code : '';
+  const gold = '#ffe27a', px = 60 + brx + 9, py = 90, lx = 60 - brx - 9, T = hy - hry;
+  let back = '', body = '', front = '';
+  if (br === 'A') front += `<path d="M${60 - hrx + 2} ${hy - hry * .32}Q60 ${hy - hry * .62} ${60 + hrx - 2} ${hy - hry * .32}" stroke="#ff5a6a" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M${60 + hrx - 3} ${hy - hry * .34}l10 4l-4 -10z" fill="#ff5a6a"/>`;
+  if (br === 'B') front += `<circle cx="${60 + hrx * .38}" cy="${hy + 5}" r="9.5" fill="#fff" fill-opacity=".12" stroke="${gold}" stroke-width="2"/><path d="M${60 + hrx * .38 + 7} ${hy + 12}q6 14 -4 22" stroke="${gold}" stroke-width="1.4" fill="none"/>`;
+  if (br === 'C') front += `<path d="M${60 - hrx * .9} ${hy - hry * .3}Q60 ${T - 14} ${60 + hrx * .9} ${hy - hry * .3}Z" fill="#d7deee" stroke="#6a7390" stroke-width="2.2" stroke-linejoin="round"/>${flameShape(60, T - 8, 3, c)}`;
+  const shield = (r) => `<g><circle cx="${lx}" cy="${py - 2}" r="${r}" fill="#e9eefb" stroke="#6a7390" stroke-width="2"/><circle cx="${lx - r * .7}" cy="${py + 2}" r="${r * .7}" fill="#e9eefb" stroke="#6a7390" stroke-width="2"/><circle cx="${lx + r * .7}" cy="${py + 2}" r="${r * .7}" fill="#e9eefb" stroke="#6a7390" stroke-width="2"/><circle cx="${lx}" cy="${py - 2}" r="${r * .8}" fill="#e9eefb"/>${flameShape(lx, py, 3.4, c)}</g>`;
+  if (J.length >= 2) {
+    if (br === 'A') front += `<g transform="rotate(18 ${px} ${py})"><path d="M${px - 2} ${py}V${py - 26}L${px + 1} ${py - 32}L${px + 4} ${py - 26}V${py}Z" fill="#e8eef8" stroke="#6a7390" stroke-width="1.6"/><rect x="${px - 5}" y="${py}" width="12" height="3.4" rx="1.5" fill="${gold}"/><rect x="${px - 1}" y="${py + 3}" width="4" height="8" rx="1.5" fill="#7a3a2a"/></g>`;
+    if (br === 'B') front += `<path d="M${px} ${py + 10}L${px + 2} ${py - 26}" stroke="#7a5a3a" stroke-width="3" stroke-linecap="round"/>${star(px + 2, py - 30, 7, c)}`;
+    if (br === 'C') front += `<path d="M${lx - 9} ${py - 14}h18v14q0 12 -9 16q-9 -4 -9 -16z" fill="#cfd8ee" stroke="#6a7390" stroke-width="2"/>${flameShape(lx, py + 1, 3.2, c)}`;
+  }
+  if (J.length >= 3) {
+    if (br === 'A') back += `<path d="M${60 - brx} ${by - bry + 6}Q${60 - brx - 20} ${by - bry + 14} ${60 - brx - 28} ${by - bry - 2}Q${60 - brx - 14} ${by - bry + 24} ${60 - brx + 4} ${by - bry + 14}Z" fill="#ff5a6a" stroke="#8a2030" stroke-width="1.6" stroke-linejoin="round"/>`;
+    if (br === 'B') back += `<path d="M${60 - brx - 4} ${by - bry + 4}Q${60 - brx - 18} ${by + bry + 10} 60 ${by + bry + 4}Q${60 + brx + 18} ${by + bry + 10} ${60 + brx + 4} ${by - bry + 4}Z" fill="#4b3a7a" stroke="#241a45" stroke-width="2"/><path d="M${60 - brx - 4} ${by - bry + 4}Q60 ${by - bry + 12} ${60 + brx + 4} ${by - bry + 4}" stroke="${c}" stroke-width="3" fill="none"/>`;
+    if (br === 'C') body += `<ellipse cx="${60 - brx + 1}" cy="${by - bry + 5}" rx="9" ry="5.5" fill="#cfd8ee" stroke="#6a7390" stroke-width="2"/><ellipse cx="${60 + brx - 1}" cy="${by - bry + 5}" rx="9" ry="5.5" fill="#cfd8ee" stroke="#6a7390" stroke-width="2"/>`;
+  }
+  if (J.length >= 4) {   // unique final-job art
+    const sp = star(14, 40, 5, c) + star(106, 42, 4, gold);
+    if (lin === 'A1') { back += `<g fill="#7b6fa8" stroke="#463c70" stroke-width="2"><circle cx="26" cy="72" r="13"/><circle cx="16" cy="90" r="11"/><circle cx="30" cy="102" r="11"/><circle cx="94" cy="72" r="13"/><circle cx="104" cy="90" r="11"/></g>`; front += `<path d="M${px + 9} ${py - 40}l-9 15h8l-7 18l16 -22h-9l8 -11z" fill="${gold}" stroke="#b8860b" stroke-width="1.6" stroke-linejoin="round"/>` + sp; }
+    if (lin === 'A2') { back += `<g opacity=".3" fill="${c}"><ellipse cx="30" cy="${hy + 6}" rx="${hrx * .85}" ry="${hry * .85}"/><ellipse cx="30" cy="${by + 4}" rx="${brx}" ry="${bry}"/><ellipse cx="90" cy="${hy + 6}" rx="${hrx * .85}" ry="${hry * .85}"/><ellipse cx="90" cy="${by + 4}" rx="${brx}" ry="${bry}"/></g>`; front += sp; }
+    if (lin === 'B1') { front += `<g fill="#fff" stroke="#c9d4ee" stroke-width="1.6"><circle cx="38" cy="106" r="9"/><circle cx="52" cy="111" r="10"/><circle cx="68" cy="111" r="10"/><circle cx="82" cy="106" r="9"/><circle cx="22" cy="${by}" r="7"/><circle cx="98" cy="${by}" r="7"/><circle cx="16" cy="76" r="5"/><circle cx="104" cy="76" r="5"/></g>` + sp; }
+    if (lin === 'B2') { front += [[16, hy - 18], [104, hy - 14], [100, hy + 22]].map(([x, y]) => `<path d="M${x} ${y - 11}l6 11l-6 11l-6 -11z" fill="#bfeaff" fill-opacity=".8" stroke="#fff" stroke-width="1.6"/>`).join('') + `<path d="M${px} ${py + 8}L${px + 14} ${py - 26}" stroke="#f4f4f4" stroke-width="2.4" stroke-linecap="round"/>` + star(px + 15, py - 29, 5, gold); }
+    if (lin === 'C1') { body += `<path d="M${60 - brx - 4} ${by - bry + 2}l-7 -12l11 5zM${60 + brx + 4} ${by - bry + 2}l7 -12l-11 5z" fill="#cfd8ee" stroke="#6a7390" stroke-width="2" stroke-linejoin="round"/>`; front += shield(12) + sp; }
+    if (lin === 'C2') { back += `<g fill="#fff" stroke="#b9c6e8" stroke-width="2"><path d="M${60 - brx} ${by - 8}Q4 ${by - 40} 8 ${by - 6}Q14 ${by + 4} ${60 - brx} ${by + 6}Z"/><path d="M${60 + brx} ${by - 8}Q116 ${by - 40} 112 ${by - 6}Q106 ${by + 4} ${60 + brx} ${by + 6}Z"/></g>`; front += `<path d="M${px} ${py + 14}V${py - 32}" stroke="${gold}" stroke-width="3" stroke-linecap="round"/>` + star(px, py - 36, 9, gold) + sp; }
+  }
+  return {back, body, front};
 }
 function partnerSVG(p, mood) {
   mood = mood || 'happy';
@@ -244,6 +391,7 @@ function partnerSVG(p, mood) {
   if (mammal) face += mouthSVG(mood, 60, my + 3);
   face += flameShape(60, hy - hry * .55, 2.4 + k * .8, c);
   if (k >= 3) face += `<ellipse cx="60" cy="${hy - hry - 7}" rx="15" ry="4.6" fill="none" stroke="#ffe27a" stroke-width="2.8"/>`;
+  const ja = jobArt(p, {hy, hry, hrx, brx, bry, by, c}); back += ja.back; pre += ja.body; face += ja.front;
   let ex2 = '';
   if (mood === 'hungry') ex2 = `<path d="M${60 + hrx * .95} ${hy - hry * .4}q5 7 0 11q-5 -4 0 -11z" fill="#8fd3ff" stroke="#4aa3d8" stroke-width="1"/>`;
   if (mood === 'sleepy') ex2 = `<text x="92" y="34" font-size="17" fill="#cfd8ff" font-family="VT323,monospace" class="zz">z</text><text x="102" y="20" font-size="12" fill="#cfd8ff" font-family="VT323,monospace" class="zz">z</text>`;
@@ -295,6 +443,7 @@ let PEND = null;    // pending challenge
 
 function go(s, p) { if (UI.stop) { UI.stop(); UI.stop = null; } UI.s = s; UI.p = p || {}; UI.focus = 0; render(); }
 function render() {
+  if (LVMSG) { UI.toast = (UI.toast ? UI.toast + ' · ' : '') + LVMSG; LVMSG = ''; }
   if (!SAVE && UI.s !== 'setup') { UI.s = 'setup'; UI.p = {}; }
   if (SAVE) tick();
   const h = SCREENS[UI.s](UI.p);
@@ -314,7 +463,7 @@ function beep(f, d) { try { AC = AC || new (window.AudioContext || window.webkit
 
 let lastPD = {a:'', t:0};
 document.addEventListener('pointerdown', e => {
-  const t = e.target.closest('[data-a=focusTap],[data-a=fire],[data-a=guard]'); if (!t) return;
+  const t = e.target.closest('[data-a=focusTap],[data-a=fire],[data-a=guard],[data-a=rtsk]'); if (!t) return;
   lastPD = {a:t.dataset.a, t:Date.now()}; ACT[t.dataset.a](); beep(740, .04);
 }, true);
 document.addEventListener('click', e => {
@@ -356,42 +505,69 @@ ACT.sdone = () => {
 };
 
 /* ---------- home ---------- */
-const evoReady = p => p.stage >= 1 && p.stage < 3 && p.xp >= NEEDXP[p.stage];
 SCREENS.home = () => {
-  const p = active(), F = FL[p.flame];
-  const n = p.stage ? SPN[p.flame] : 'Egg';
-  const md = moodOf(p), says = md === 'hungry' ? 'Hungry…' : md === 'sleepy' ? 'Zzz…' : evoReady(p) ? 'I feel strong!' : ['Let\'s train!', 'Play with me!', 'Boss, battle?', 'Yay!'][Math.floor(Math.random() * 4)];
+  const p = active(), F = FL[p.flame], pend = availJobs(p).length > 0, sp = p.lv >= 1 ? freeSP(p) : 0, egg = p.lv < 1;
+  const md = moodOf(p), says = md === 'hungry' ? 'Hungry…' : md === 'sleepy' ? 'Zzz…' : pend ? 'I can advance!' : sp > 0 ? 'Skill points!' : ['Let\'s train!', 'Play with me!', 'Boss, battle?', 'Yay!'][Math.floor(Math.random() * 4)];
   return `<div class="top"><span>${esc(SAVE.name)}</span><span>◈ ${SAVE.coins} · W${SAVE.wins} L${SAVE.losses}</span></div>
-  <div class="room ${tod()}"><div class="bub">${p.stage ? says : 'Tap Hatch!'}</div><div class="boss">${bossSVG(SAVE.boss, evoReady(p) ? 'win' : '')}</div><div class="pet ${p.stage ? 'bob' : 'wob'}">${partnerSVG(p, md)}</div></div>
-  <div class="nm" style="color:${F.c}">${n} · ${F.n} · ${STAGES[p.stage]}${evoReady(p) ? ' ✦' : ''}</div>
+  <div class="room ${tod()}"><div class="bub">${egg ? 'Tap Hatch!' : says}</div><div class="boss">${bossSVG(SAVE.boss, pend ? 'win' : '')}</div><div class="pet ${egg ? 'wob' : 'bob'}">${partnerSVG(p, md)}</div></div>
+  <div class="nm" style="color:${F.c}">${egg ? 'Egg' : SPN[p.flame]} · ${F.n}${egg ? '' : ' · Lv ' + p.lv}</div>
+  ${egg ? '' : `<div class="c tiny" style="margin-top:-2px;color:#f1e6c8">${esc(jobName(p))}</div>`}
   ${bar('Belly', p.hunger, '#d4af37')}${bar('Energy', p.energy, '#3aa0ff')}${bar('Bond', p.bond, '#e0314b')}
-  ${p.stage && p.stage < 3 ? bar('XP', p.xp / NEEDXP[p.stage] * 100, F.c) : ''}
+  ${!egg && p.lv < MAXLV ? bar('XP', p.xp / xpNeed(p.lv) * 100, F.c) : ''}
+  ${pend ? btn('go', '✨ ADVANCE JOB', 'advance', 'red') : ''}
   <div class="grid">
-   ${p.stage === 0 ? btn('go', '🥚 Hatch', 'hatch') : btn('go', '🍖 Feed', 'feed')}
-   ${p.stage === 0 ? btn('go', '📦 Box', 'box') : btn('go', '💪 Train', 'train')}
-   ${p.stage ? (evoReady(p) ? btn('evolve', '✨ EVOLVE', '', 'red') : btn('noop', '✨ Evolve ' + (p.stage >= 3 ? '(max)' : Math.floor(p.xp) + '/' + NEEDXP[p.stage]), '', 'dis')) : btn('go', 'Shop', 'shop')}
-   ${btn('go', p.stage ? '⚔️ Battle' : '🎩 Boss', p.stage ? 'link' : 'boss')}
-   ${p.stage ? btn('go', '🛒 Shop', 'shop') : btn('go', '📖 Guide', 'guide')}
-   ${p.stage ? btn('go', '📦 Box', 'box') : ''}
-   ${p.stage ? btn('go', '🎩 Boss', 'boss') : ''}
-   ${p.stage ? btn('go', '📖 Guide', 'guide') : ''}
+   ${egg ? btn('go', '🥚 Hatch', 'hatch') : btn('go', '🍖 Feed', 'feed')}
+   ${egg ? btn('go', '📦 Box', 'box') : btn('go', '💪 Train', 'train')}
+   ${egg ? btn('go', '🛒 Shop', 'shop') : btn('go', '🌟 Skills' + (sp ? ' (' + sp + ')' : ''), 'skills')}
+   ${egg ? btn('go', '🎩 Boss', 'boss') : btn('go', '⚔️ Battle', 'link')}
+   ${egg ? btn('go', '📖 Guide', 'guide') : btn('go', '🛒 Shop', 'shop')}
+   ${egg ? '' : btn('go', '📦 Box', 'box')}
+   ${egg ? '' : btn('go', '🎩 Boss', 'boss')}
+   ${egg ? '' : btn('go', '📖 Guide', 'guide')}
   </div>`;
 };
-ACT.go = v => { if (v === 'boss') return go('setup', {edit:1}); if (v === 'link') { if (active().stage < 1) return say('Hatch your egg first'); return go(NET.link ? 'lobby' : 'link'); } go(v); };
+ACT.go = v => { if (v === 'boss') return go('setup', {edit:1}); if (v === 'link') { if (active().lv < 1) return say('Hatch your egg first'); return go(NET.link ? 'lobby' : 'link'); } go(v); };
 ACT.noop = () => {};
-ACT.evolve = () => {
-  const p = active(); if (!evoReady(p)) return;
-  p.stage++; p.xp = 0; p.hunger = Math.min(100, p.hunger + 10); persist();
-  go('home'); $('#lcd').classList.add('flash'); setTimeout(() => $('#lcd').classList.remove('flash'), 900); beep(990, .25);
-  fx('✨', 10); say(SPN[p.flame] + ' evolved into ' + STAGES[p.stage] + '!');
+['feed', 'train', 'shop', 'box', 'guide', 'hatch', 'link', 'skills', 'advance'].forEach(k => BACK[k] = () => go('home'));
+
+/* job advancement */
+SCREENS.advance = () => {
+  const p = active(), opts = availJobs(p); if (!opts.length) return `<h2>JOB ADVANCE</h2><div class="c" style="margin:20px 0">Nothing to choose right now.</div>${btn('go', 'Back', 'home')}`;
+  const t = p.job.length, sel = opts.includes(UI.p.sel) ? UI.p.sel : null;
+  let h = `<h2>JOB ADVANCE · TIER ${t + 1}</h2><div class="tiny c">Lv ${TIER_LV[t]} reached. Pick a path (+3 skill points). A Job Reset Scroll can undo it.</div>`;
+  h += `<div class="c" style="height:130px">${partnerSVG({flame:p.flame, stage:Math.max(1, p.stage), job:sel ? [...p.job, sel] : p.job}, sel ? 'win' : 'happy')}</div>`;
+  h += opts.map(id => { const j = JOBS[id], a = SK[j.skills[0]], pa = SK[j.skills[1]], bon = Object.keys(j.bon).map(k => `+${j.bon[k]}% ${k.toUpperCase()}`).join(' '); return btn('pickjob', `${id === sel ? '▶ ' : ''}${esc(j.name)}<small>${esc(j.desc)}</small><small>${bon}</small><small>⚡ ${esc(a.name)}: ${effText(a.eff)}${a.ult ? ' (ULTIMATE)' : ''}</small><small>◆ ${esc(pa.name)}: ${passText(pa.pass)}</small>`, id, 'job' + (id === sel ? ' sel' : '')); }).join('');
+  if (sel) h += btn('confirmjob', '✔ Become ' + esc(JOBS[sel].name), sel, 'red');
+  return h + btn('go', 'Later', 'home');
 };
-['feed', 'train', 'shop', 'box', 'guide', 'hatch', 'link'].forEach(k => BACK[k] = () => go('home'));
+ACT.pickjob = id => { UI.p.sel = id; render(); };
+ACT.confirmjob = id => { const p = active(); if (!availJobs(p).includes(id)) return; p.job.push(id); persist(); fx('✨', 12); beep(1100, .3); go('home'); say('You became a ' + JOBS[id].name + '! +3 skill points'); };
+
+/* skills */
+function skillRow(p, s) {
+  const r = p.sk[s.id] | 0, nxt = r + 1, can = r < s.max && rankCost(nxt) <= freeSP(p), eq = p.eq.includes(s.id);
+  const d = s.kind === 'a' ? `Cost ${s.cost} flame · ${effText(scaleEff(s.eff, Math.max(1, r)))}${s.ult ? ' · once per fight' : ''}` : passText(Object.fromEntries(Object.entries(s.pass).map(([k, v]) => [k, v * TIER_MUL[s.tier]])), Math.max(1, r));
+  return `<div class="sk"><div><b>${s.kind === 'a' ? '⚡' : '◆'} ${esc(s.name)}</b> <span class="tiny">Rank ${r}/${s.max}${s.ult ? ' · ULT' : ''}</span></div><div class="tiny">${esc(d)}</div><div class="row">${btn('rankup', r >= s.max ? 'Maxed' : `+1 (${rankCost(nxt)} SP)`, s.id, can ? '' : 'dis')}${s.kind === 'a' ? btn('equip', eq ? 'Unequip' : 'Equip', s.id, r ? '' : 'dis') : ''}</div></div>`;
+}
+SCREENS.skills = () => {
+  const p = active(); let h = `<h2>SKILLS</h2><div class="top"><span>${esc(jobName(p))} · Lv ${p.lv}</span><span>SP ${freeSP(p)}</span></div>`;
+  if (!p.job.length) h += `<div class="tiny c" style="margin:10px 0">Reach Lv ${TIER_LV[0]} to choose your first job. You earn 1 skill point per level.</div>`;
+  for (const jid of p.job) { const j = JOBS[jid]; h += `<div class="lbl">Tier ${j.tier + 1} · ${esc(j.name)}</div>` + j.skills.map(id => skillRow(p, SK[id])).join(''); }
+  h += `<div class="lbl">Equipped ${p.eq.length}/3: ${p.eq.map(id => esc(SK[id].name)).join(', ') || 'none'}</div>`;
+  h += btn('respec', 'Reset skills ◈100', '', SAVE.coins >= 100 && Object.keys(p.sk).length ? '' : 'dis');
+  h += btn('jobreset', `Job Reset Scroll ×${SAVE.items.scroll}`, '', SAVE.items.scroll && p.job.length ? 'red' : 'dis');
+  return h + btn('go', 'Back', 'home');
+};
+ACT.rankup = id => { const p = active(), s = SK[id], r = (p.sk[id] | 0) + 1; if (!s || r > s.max || rankCost(r) > freeSP(p) || !p.job.some(j => JOBS[j].skills.includes(id))) return; p.sk[id] = r; if (s.kind === 'a' && p.eq.length < 3 && !p.eq.includes(id)) p.eq.push(id); persist(); render(); };
+ACT.equip = id => { const p = active(); if (!p.sk[id]) return; const i = p.eq.indexOf(id); if (i >= 0) p.eq.splice(i, 1); else if (p.eq.length < 3) p.eq.push(id); else return say('Only 3 skills can be equipped'); persist(); render(); };
+ACT.respec = () => { const p = active(); if (SAVE.coins < 100) return; SAVE.coins -= 100; p.sk = {}; p.eq = []; persist(); render(); say('Skills reset'); };
+ACT.jobreset = () => { const p = active(); if (!SAVE.items.scroll || !p.job.length) return; SAVE.items.scroll--; p.job = []; p.sk = {}; p.eq = []; persist(); fx('✨', 8); render(); say('Jobs reset. Advance again!'); };
 
 /* hatch */
 SCREENS.hatch = () => { const p = active(); return `<h2>HATCH</h2><div class="c" id="egg" style="height:170px">${partnerSVG(p)}</div>${bar('Crack', p.hatch / 8 * 100, FL[p.flame].c)}${btn('tap', 'TAP THE EGG')}${btn('go', 'Back', 'home')}`; };
 ACT.tap = () => {
   const p = active(); p.hatch++; beep(300 + p.hatch * 60, .05);
-  if (p.hatch >= 8) { p.stage = 1; p.xp = 0; p.hatch = 0; persist(); go('home'); fx('✨', 10); say('Your ' + SPN[p.flame] + ' cub hatched!'); beep(1100, .3); }
+  if (p.hatch >= 8) { p.lv = 1; p.stage = 1; p.xp = 0; p.hatch = 0; persist(); go('home'); fx('✨', 10); say('Your ' + SPN[p.flame] + ' cub hatched!'); beep(1100, .3); }
   else { persist(); render(); const e = $('#egg'); if (e) e.classList.add('hit'); }
 };
 
@@ -403,9 +579,9 @@ SCREENS.feed = () => {
 };
 ACT.use = i => {
   const p = active(); if (!SAVE.items[i]) return; SAVE.items[i]--;
-  if (i === 'treat') { p.hunger = Math.min(100, p.hunger + 30); p.xp += 3; }
+  if (i === 'treat') { p.hunger = Math.min(100, p.hunger + 30); addXp(p, 3); }
   if (i === 'candy') { p.hunger = Math.min(100, p.hunger + 10); p.energy = Math.min(100, p.energy + 15); p.bond = Math.min(100, p.bond + 3); }
-  if (i === 'charm') p.xp += 50;
+  if (i === 'charm') addXp(p, 50);
   persist(); render(); fx(i === 'charm' ? '✨' : '💖');
 };
 
@@ -416,20 +592,23 @@ ACT.buy = i => { if (SAVE.coins < ITEMS[i].cost) return; SAVE.coins -= ITEMS[i].
 
 /* box */
 SCREENS.box = () => `<h2>PARTNER BOX</h2><div class="tiny c">Up to 6 partners</div>
-  ${SAVE.partners.map((p, i) => `<div class="row" style="align-items:center"><div style="flex:0 0 64px;height:64px">${partnerSVG(p, 'happy')}</div><div style="flex:1;color:${FL[p.flame].c}">${p.stage ? SPN[p.flame] : 'Egg'} · ${STAGES[p.stage]}${i === SAVE.active ? ' ★' : ''}</div>${i === SAVE.active ? '' : btn('setact', 'Use', i)}</div>`).join('')}
+  ${SAVE.partners.map((p, i) => `<div class="row" style="align-items:center"><div style="flex:0 0 64px;height:64px">${partnerSVG(p, 'happy')}</div><div style="flex:1;color:${FL[p.flame].c}">${p.lv ? SPN[p.flame] + ' Lv' + p.lv + ' · ' + esc(jobName(p)) : 'Egg'}${i === SAVE.active ? ' ★' : ''}</div>${i === SAVE.active ? '' : btn('setact', 'Use', i)}</div>`).join('')}
   ${btn('newegg', 'Buy random egg ◈80', '', SAVE.coins >= 80 && SAVE.partners.length < 6 ? '' : 'dis')}${btn('go', 'Back', 'home')}`;
 ACT.setact = i => { SAVE.active = +i; persist(); render(); };
 ACT.newegg = () => { if (SAVE.coins < 80 || SAVE.partners.length >= 6) return; SAVE.coins -= 80; SAVE.partners.push(newPartner(Math.floor(Math.random() * 7))); persist(); render(); };
 
 /* guide */
 SCREENS.guide = () => `<h2>FLAME GUIDE</h2>
-  <div class="tiny c">Each flame beats the next two in the ring and is resisted by the previous two. Flame Burst uses this.</div>
+  <div class="tiny c">Each flame beats the next two in the ring and is resisted by the previous two.</div>
   <div class="ring">${FL.map(f => `<span style="background:${f.c}">${f.n}</span>`).join('')}</div>
   <div class="tiny c">…then Mist loops back to Sky.</div>
-  <div class="lbl">Raising</div><div class="tiny">Feed, train (tap in the red zone), hatch and evolve at ✦. Matching your boss flame to your partner gives +10% attack.</div>
-  <div class="lbl">Turn battle</div><div class="tiny">Both pick at once. Attack = steady. Burst (40 flame) = strong + type bonus. Guard = take 60% less and gain flame. Boss Order = once per fight, heal and power up.</div>
-  <div class="lbl">Duel</div><div class="tiny">Hit FIRE (or button A) when the marker is in the red zone for a critical. GUARD (or C) briefly blocks most damage.</div>
-  <div class="lbl">Linking</div><div class="tiny">One of you hosts a room code, the other joins. Trade items, coins and partners.</div>${btn('go', 'Back', 'home')}`;
+  <div class="lbl">Levels & jobs</div><div class="tiny">Earn xp from training, feeding and battles. Lv10 / 30 / 60 / 90 unlock a job advancement (3 → 2 → 1 → 1 choices). Each level gives 1 skill point, each advancement +3.</div>
+  <div class="lbl">Skills</div><div class="tiny">Every job has one active skill and one passive. Equip up to 3 actives for battle. Ranks 6+ cost 2 points. The final job has an ultimate (once per fight).</div>
+  <div class="lbl">Turn battle</div><div class="tiny">Both pick at once. Attack, Skills (Burst + equipped), Guard, Boss Order (once).</div>
+  <div class="lbl">Duel</div><div class="tiny">FIRE in the red zone for a crit, GUARD to block, skill buttons use flame that refills over time.</div>
+  <div class="lbl">Level Sync</div><div class="tiny">Turn it on in the lobby before a challenge to scale the higher level down to the lower one.</div>
+  ${btn('devxp', 'Testing tool: +1000 XP')}${btn('go', 'Back', 'home')}`;
+ACT.devxp = () => { const p = active(); if (p.lv < 1) return say('Hatch first'); addXp(p, 1000); persist(); say('+1000 xp (testing)'); };
 
 /* ---------- training mini-game ---------- */
 SCREENS.train = () => { const p = active(); return `<h2>TRAIN</h2>${bar('Energy', p.energy, '#3aa0ff')}<div class="tiny c">Costs 20 energy. Pick a stat to push.${SAVE.items.weights ? ' Weights ready (×2).' : ''}</div>
@@ -455,7 +634,7 @@ ACT.focusTap = () => {
 };
 function finishTrain() {
   const p = active(); let pts = TP.pts; if (SAVE.items.weights && pts > 0) { SAVE.items.weights--; pts *= 2; }
-  p.t[TP.stat] += pts; p.energy = Math.max(0, p.energy - 20); p.hunger = Math.max(5, p.hunger - 6); p.xp += TP.hits * 4; p.bond = Math.min(100, p.bond + 1); SAVE.coins += TP.hits * 3; persist();
+  p.t[TP.stat] += pts; p.energy = Math.max(0, p.energy - 20); p.hunger = Math.max(5, p.hunger - 6); addXp(p, TP.hits * 4); p.bond = Math.min(100, p.bond + 1); SAVE.coins += TP.hits * 3; persist();
   go('home'); fx('💪', 5); say(`+${pts} ${TP.stat.toUpperCase()}, +${TP.hits * 3} coins`);
 }
 
@@ -503,49 +682,53 @@ ACT.doJoin = () => {
 };
 function setupConn(c, role) {
   NET.conn = c; NET.role = role;
-  c.on('open', () => { NET.link = {send: m => { try { c.send(m); } catch (e) {} }, bot:false}; NET.link.send({t:'hello', spec:fighterSpec()}); go('lobby'); });
+  c.on('open', () => { NET.link = {send: m => { try { c.send(m); } catch (e) {} }, bot:false}; NET.link.send({t:'hello', src:fighterSrc()}); go('lobby'); });
   c.on('data', onNet); c.on('close', lost); c.on('error', lost);
 }
 function lost() { if (!NET.link && UI.s !== 'join') return; const had = !!NET.link; netReset(); if (had) { go('home'); say('Link lost'); } }
 ACT.bot = () => {
-  netReset(); NET.role = 'h'; const me = fighterSpec(), f = Math.floor(Math.random() * 7), k = Math.max(1, me.stage), r = () => .9 + Math.random() * .2;
-  NET.opp = cleanSpec({name:'Rival Bot', flame:f, stage:k, hp:me.hp * r(), atk:me.atk * r(), def:me.def * r(), spd:me.spd * r(), boss:{suit:SUITS[Math.floor(Math.random() * 6)], hat:SUITS[Math.floor(Math.random() * 6)], flame:f, shades:true}});
+  netReset(); NET.role = 'h'; const my = active().lv, f = Math.floor(Math.random() * 7);
+  NET.oppSrc = cleanSrc(autoBuild(f, clamp(my + Math.round((Math.random() - .5) * 6), 1, MAXLV))); NET.opp = buildSpec(NET.oppSrc);
   NET.link = {bot:true, send:botReceive}; go('lobby');
 };
 SCREENS.lobby = () => {
-  const o = NET.opp; const ok = active().stage >= 1;
+  const o = NET.opp, ok = active().lv >= 1;
   return `<h2>${NET.link && NET.link.bot ? 'PRACTICE' : 'LINKED'}</h2>
-  ${o ? `<div class="vs"><div class="side">${bossSVG(o.boss)}<div>${esc(o.name)}</div></div><div class="side" style="color:${FL[o.flame].c}">${partnerSVG({flame:o.flame, stage:o.stage}, 'happy')}<div>${SPN[o.flame]}</div></div></div>` : '<div class="c">Waiting for partner info…</div>'}
-  ${btn('chal', 'Turn Battle', 'turn', ok && o ? '' : 'dis')}${btn('chal', 'Real-time Duel', 'rt', ok && o ? '' : 'dis')}${btn('chal', 'Trade', 'trade', o && !NET.link.bot ? '' : 'dis')}${btn('leave', 'Disconnect', '', 'red')}`;
+  ${o ? `<div class="vs"><div class="side">${bossSVG(o.boss)}<div>${esc(o.name)}</div></div><div class="side" style="color:${FL[o.flame].c}">${partnerSVG({flame:o.flame, stage:Math.max(1, o.stage), job:o.jobs}, 'happy')}<div>${SPN[o.flame]} Lv${o.lv}</div><div class="tiny">${esc(o.jobs.length ? JOBS[o.jobs[o.jobs.length - 1]].name : 'Beginner')}</div></div></div>` : '<div class="c">Waiting for partner info…</div>'}
+  ${btn('chal', 'Turn Battle', 'turn', ok && o ? '' : 'dis')}${btn('chal', 'Real-time Duel', 'rt', ok && o ? '' : 'dis')}${btn('togsync', 'Level Sync: ' + (NET.sync ? 'ON' : 'OFF') + '<small>scales the higher level down to the lower</small>')}${btn('chal', 'Trade', 'trade', o && !NET.link.bot ? '' : 'dis')}${btn('leave', 'Disconnect', '', 'red')}`;
 };
+ACT.togsync = () => { NET.sync = !NET.sync; render(); };
 BACK.lobby = () => ACT.leave();
 ACT.leave = () => { netReset(); go('home'); };
 ACT.chal = mode => {
   if (!NET.opp) return;
-  if (NET.link.bot) { if (mode === 'trade') return; return startMatch(mode, Math.floor(Math.random() * 2 ** 31)); }
-  NET.link.send({t:'chal', mode, spec:fighterSpec()}); go('wait', {msg:'Waiting for your partner to accept…'});
+  if (NET.link.bot) { if (mode === 'trade') return; return startMatch(mode, Math.floor(Math.random() * 2 ** 31), NET.sync); }
+  NET.link.send({t:'chal', mode, src:fighterSrc(), sync:!!NET.sync}); go('wait', {msg:'Waiting for your partner to accept…'});
 };
 SCREENS.wait = p => `<h2>…</h2><div class="c" style="margin:30px 0">${esc(p.msg)}</div>${btn('cancelchal', 'Cancel')}`;
 BACK.wait = () => ACT.cancelchal();
 ACT.cancelchal = () => go('lobby');
-SCREENS.prompt = p => `<h2>CHALLENGE!</h2><div class="c" style="margin:16px 0">${esc(p.from)} wants a<br><b style="color:#fff3c4;font-size:28px">${p.mode === 'turn' ? 'TURN BATTLE' : p.mode === 'rt' ? 'REAL-TIME DUEL' : 'TRADE'}</b></div>${btn('acc', 'Accept')}${btn('dec', 'Decline', '', 'red')}`;
-ACT.acc = () => { if (!PEND) return go('lobby'); NET.opp = PEND.spec; NET.link.send({t:'chal_ok', spec:fighterSpec()}); const m = PEND.mode; PEND = null; go('wait', {msg:'Get ready…'}); };
+SCREENS.prompt = p => `<h2>CHALLENGE!</h2><div class="c" style="margin:16px 0">${esc(p.from)} wants a<br><b style="color:#fff3c4;font-size:28px">${p.mode === 'turn' ? 'TURN BATTLE' : p.mode === 'rt' ? 'REAL-TIME DUEL' : 'TRADE'}</b>${p.sync ? '<div class="tiny">Level Sync ON</div>' : ''}</div>${btn('acc', 'Accept')}${btn('dec', 'Decline', '', 'red')}`;
+ACT.acc = () => { if (!PEND) return go('lobby'); NET.oppSrc = PEND.src; NET.opp = buildSpec(PEND.src); NET.link.send({t:'chal_ok', src:fighterSrc()}); const m = PEND.mode; PEND = null; go('wait', {msg:'Get ready…'}); };
 ACT.dec = () => { NET.link.send({t:'chal_no'}); PEND = null; go('lobby'); };
 
 function onNet(m) {
   if (!m || typeof m !== 'object') return;
   switch (m.t) {
-    case 'hello': NET.opp = cleanSpec(m.spec); if (UI.s === 'lobby') render(); break;
+    case 'hello': NET.oppSrc = cleanSrc(m.src); NET.opp = buildSpec(NET.oppSrc); if (UI.s === 'lobby') render(); break;
     case 'chal': {
-      if (['bt', 'br', 'trade', 'prompt', 'result'].includes(UI.s) || (m.mode !== 'trade' && active().stage < 1)) { NET.link.send({t:'chal_no'}); break; }
+      const src = cleanSrc(m.src);
+      if (['bt', 'br', 'trade', 'prompt', 'result'].includes(UI.s) || (m.mode !== 'trade' && active().lv < 1)) { NET.link.send({t:'chal_no'}); break; }
       if (!['turn', 'rt', 'trade'].includes(m.mode)) break;
-      PEND = {mode:m.mode, spec:cleanSpec(m.spec)}; go('prompt', {from:PEND.spec.name, mode:m.mode}); beep(900, .2); break; }
-    case 'chal_ok': if (UI.s === 'wait') { NET.opp = cleanSpec(m.spec); const seed = Math.floor(Math.random() * 2 ** 31); NET.link.send({t:'start', mode:UI.p.mode || NET.lastMode, seed}); startMatch(NET.lastMode, seed); } break;
+      PEND = {mode:m.mode, src, sync:!!m.sync}; go('prompt', {from:src.name, mode:m.mode, sync:!!m.sync}); beep(900, .2); break; }
+    case 'chal_ok': if (UI.s === 'wait') { NET.oppSrc = cleanSrc(m.src); NET.opp = buildSpec(NET.oppSrc); const seed = Math.floor(Math.random() * 2 ** 31); NET.link.send({t:'start', mode:NET.lastMode, seed, sync:!!NET.sync}); startMatch(NET.lastMode, seed, !!NET.sync); } break;
     case 'chal_no': if (UI.s === 'wait') { go('lobby'); say('Challenge declined'); } break;
-    case 'start': if (UI.s === 'wait') startMatch(m.mode, m.seed | 0); break;
-    case 'mv': if (BT && BT.mode === 'turn' && !BT.over) { const o = BT.me === 'h' ? 'g' : 'h'; if (['attack', 'burst', 'guard', 'order'].includes(m.m) && !BT.choice[o]) BT.choice[o] = m.m; tryResolve(); } break;
+    case 'start': if (UI.s === 'wait') startMatch(m.mode, m.seed | 0, !!m.sync); break;
+    case 'mv': if (BT && BT.mode === 'turn' && !BT.over) { const o = BT.me === 'h' ? 'g' : 'h'; if (typeof m.m === 'string' && m.m.length < 40 && !BT.choice[o]) BT.choice[o] = m.m; tryResolve(); } break;
     case 'hit': rtHit(m); break;
-    case 'hp': if (BT && BT.mode === 'rt' && !BT.over) { const o = BT.me === 'h' ? 'g' : 'h'; BT.f[o].hp = clamp(m.hp, 0, BT.f[o].max); if (m.g) rtFloat('BLOCKED', '#6cf', 'o'); else rtFloat('-' + clamp(m.d, 0, 999), '#ffd', 'o'); } break;
+    case 'hp': if (BT && BT.mode === 'rt' && !BT.over) { const o = BT.me === 'h' ? 'g' : 'h'; BT.f[o].hp = clamp(m.hp, 0, BT.f[o].max); if (m.h) rtFloat('+' + clamp(m.d, 0, 999), '#7f7', 'o'); else if (m.g) rtFloat('BLOCKED', '#6cf', 'o'); else rtFloat('-' + clamp(m.d, 0, 999), '#ffd', 'o'); } break;
+    case 'weak': if (BT && BT.mode === 'rt') BT.rtWeak = clamp(m.v, 0, .9); break;
+    case 'drain': if (BT && BT.mode === 'rt') { const f = BT.f[BT.me]; f.fl = Math.max(0, f.fl - clamp(m.n, 0, 100)); } break;
     case 'ko': if (BT && BT.mode === 'rt' && !BT.over) rtEnd(true); break;
     case 'offer': if (TRD) { TRD.theirs = sanitizeOffer(m.offer); TRD.myOk = TRD.theirOk = false; if (UI.s === 'trade') render(); } break;
     case 'tok': if (TRD) { TRD.theirOk = true; if (UI.s === 'trade') render(); tryTrade(); } break;
@@ -555,66 +738,107 @@ function onNet(m) {
 // remember challenge mode on the challenger side
 const _chal = ACT.chal; ACT.chal = mode => { NET.lastMode = mode; _chal(mode); };
 
-function startMatch(mode, seed) {
+function startMatch(mode, seed, sync) {
   if (mode === 'trade') { TRD = {mine:null, theirs:null, myOk:false, theirOk:false}; return go('trade'); }
-  const mine = fighterSpec(), opp = NET.opp, h = NET.role === 'h' ? mine : opp, g = NET.role === 'h' ? opp : mine;
-  const mk = s => ({spec:s, hp:s.hp, max:s.hp, fl:40, guard:false, used:false, buff:0});
-  BT = {mode, me:NET.role, rng:mulberry32(seed), f:{h:mk(h), g:mk(g)}, choice:{}, turn:1, log:['The duel begins!'], over:false, win:null, rewarded:false, cd:0, guardUntil:0, gcd:0, hit:null, floats:[]};
+  const ms = fighterSrc(), os = NET.oppSrc, cap = sync ? Math.min(ms.lv, os.lv) : 0;
+  const mine = buildSpec(ms, cap), opp = buildSpec(os, cap), h = NET.role === 'h' ? mine : opp, g = NET.role === 'h' ? opp : mine;
+  const mk = s => ({spec:s, hp:s.hp, max:s.hp, fl:mode === 'rt' ? 30 : 40, guard:false, used:false, ult:false, buff:0, weak:0});
+  BT = {mode, me:NET.role, rng:mulberry32(seed), f:{h:mk(h), g:mk(g)}, choice:{}, turn:1, log:[sync ? 'Level Sync: both scaled to Lv ' + cap : 'The duel begins!'], over:false, win:null, rewarded:false, cd:0, scd:0, guardUntil:0, gcd:0, hit:null, sub:false, rtBuff:0, rtWeak:0, last:performance.now()};
   go(mode === 'turn' ? 'bt' : 'br');
-  if (mode === 'rt' && NET.link.bot) { NET.bt.push(setInterval(botRtFire, 1150)); }
+  if (mode === 'rt' && NET.link.bot) NET.bt.push(setInterval(botRtFire, 1150));
 }
 
 /* ---------- turn-based battle ---------- */
-const nmOf = (s) => (s === BT.me ? 'Your ' : 'Foe ') + SPN[BT.f[s].spec.flame];
-function fighterView(s) {
+const nmOf = s => (s === BT.me ? 'Your ' : 'Foe ') + SPN[BT.f[s].spec.flame];
+function fighterView(s, noFl) {
   const f = BT.f[s], F = FL[f.spec.flame];
-  return `<div class="side ${BT.hit === s ? 'hit' : ''}" style="color:${F.c}">${partnerSVG({flame:f.spec.flame, stage:Math.max(1, f.spec.stage)}, BT.hit === s ? 'hurt' : BT.over ? (BT.f[s].hp <= 0 ? 'sad' : 'win') : 'happy')}<div>${esc(f.spec.name)}</div>${bar('HP', f.hp / f.max * 100, '#e0314b')}${bar('Flame', f.fl, F.c)}</div>`;
+  return `<div class="side ${BT.hit === s ? 'hit' : ''}" style="color:${F.c}">${partnerSVG({flame:f.spec.flame, stage:Math.max(1, f.spec.stage), job:f.spec.jobs}, BT.hit === s ? 'hurt' : BT.over ? (f.hp <= 0 ? 'sad' : 'win') : 'happy')}<div>${esc(f.spec.name)} · Lv${f.spec.lv}</div>${bar('HP', f.hp / f.max * 100, '#e0314b')}${noFl ? '' : bar('Flame', f.fl, F.c)}</div>`;
 }
 SCREENS.bt = () => {
   const me = BT.me, op = me === 'h' ? 'g' : 'h', f = BT.f[me], picked = BT.choice[me];
-  const dis = (c) => (picked || BT.over || c) ? 'dis' : '';
+  const dis = c => (picked || BT.over || c) ? 'dis' : '';
+  let menu;
+  if (BT.sub && !picked) {
+    const rows = [btn('mv', 'Flame Burst · 40<small>170% damage, flame type bonus</small>', 'burst', dis(f.fl < 40))];
+    for (const id of f.spec.eq) { const s = SK[id], r = f.spec.sk[id] | 0; rows.push(btn('mv', `${esc(s.name)} · ${s.cost}<small>${effText(scaleEff(s.eff, r))}</small>`, 'sk:' + id, dis(!r || f.fl < s.cost || (s.ult && f.ult)))); }
+    rows.push(btn('subback', 'Back')); menu = rows.join('');
+  } else menu = `<div class="grid">${btn('mv', 'Attack', 'attack', dis())}${btn('sub', 'Skills ▸', '', dis())}${btn('mv', 'Guard', 'guard', dis())}${btn('mv', 'Boss Order', 'order', dis(f.used))}</div>`;
   const html = `<div class="top"><span>Turn ${BT.turn}</span><span>${picked ? 'Waiting for foe…' : 'Choose a move'}</span></div>
   <div class="vs">${fighterView(op)}${fighterView(me)}</div>
-  <div class="log">${BT.log.map(esc).join('<br>')}</div>
-  <div class="grid">${btn('mv', 'Attack', 'attack', dis())}${btn('mv', 'Burst −40', 'burst', dis(f.fl < 40))}${btn('mv', 'Guard', 'guard', dis())}${btn('mv', 'Boss Order', 'order', dis(f.used))}</div>`;
+  <div class="log">${BT.log.map(esc).join('<br>')}</div>${menu}`;
   BT.hit = null; return html;
 };
+ACT.sub = () => { if (BT && !BT.over && !BT.choice[BT.me]) { BT.sub = true; render(); } };
+ACT.subback = () => { BT.sub = false; render(); };
 ACT.mv = m => {
   if (!BT || BT.over || BT.choice[BT.me]) return; const f = BT.f[BT.me];
   if (m === 'burst' && f.fl < 40) return; if (m === 'order' && f.used) return;
-  BT.choice[BT.me] = m; NET.link.send({t:'mv', m}); render(); tryResolve();
+  BT.choice[BT.me] = m; BT.sub = false; NET.link.send({t:'mv', m}); render(); tryResolve();
 };
 function tryResolve() {
   if (!BT || !BT.choice.h || !BT.choice.g) return;
   resolveTurn(); render();
   if (BT.over) NET.bt.push(setTimeout(() => go('result'), 1400));
 }
+const ATK = {k:'attack', eff:{d:1}};
+function moveInfo(f, m) {
+  m = String(m || 'attack');
+  if (m === 'guard') return {k:'guard'};
+  if (m === 'order') return f.used ? ATK : {k:'order'};
+  if (m === 'burst') return f.fl >= 40 ? {k:'skill', eff:{d:1.7}, cost:40, name:'unleashes ' + FL[f.spec.flame].n + ' Flame'} : ATK;
+  if (m.startsWith('sk:')) {
+    const id = m.slice(3), s = SK[id], r = f.spec.sk[id] | 0;
+    if (!s || s.kind !== 'a' || !r || !f.spec.eq.includes(id) || f.fl < s.cost || (s.ult && f.ult)) return ATK;
+    return {k:'skill', eff:scaleEff(s.eff, r), cost:s.cost, name:'uses ' + s.name, ult:s.ult};
+  }
+  return ATK;
+}
+function strike(S, s, f, o, e, typed, label, L) {
+  const hits = e.hits || 1, mult = typed ? typeMult(f.spec.flame, o.spec.flame) : 1; let total = 0, crits = 0;
+  for (let i = 0; i < hits && o.hp > 0; i++) {
+    const cr = S.rng() < Math.min(.9, f.spec.crit + (e.crit || 0)), roll = .9 + S.rng() * .2;
+    let d = (f.spec.atk * (e.d || 1) * (1 + f.buff) * (1 - f.weak) - o.spec.def * .5 * (1 - (e.pierce || 0))) * mult * roll * (cr ? 1.5 : 1);
+    d = Math.max(2, Math.round(d)); if (o.guard) d = Math.max(1, Math.round(d * .4)); d = Math.max(1, Math.round(d * (1 - o.spec.dr)));
+    o.hp = Math.max(0, o.hp - d); total += d; if (cr) crits++;
+  }
+  f.buff = 0; f.weak = 0; S.hit = s === 'h' ? 'g' : 'h';
+  let ls = 0; if (e.ls && total) { ls = Math.round(total * e.ls); f.hp = Math.min(f.max, f.hp + ls); }
+  L.push(`${label}${hits > 1 ? ' ×' + hits : ''}: ${total}${crits ? ' ★CRIT' : ''}${typed && mult > 1 ? ' Super effective!' : ''}${typed && mult < 1 ? ' (resisted)' : ''}${ls ? ' (+' + ls + ' HP)' : ''}`);
+}
 function resolveTurn() {
-  const S = BT, r = S.rng, L = [], sides = ['h', 'g'];
+  const S = BT, r = S.rng, L = [], sides = ['h', 'g'], other = s => s === 'h' ? 'g' : 'h';
   const ra = r(), rb = r();
   const first = (S.f.h.spec.spd + ra * 3 >= S.f.g.spec.spd + rb * 3) ? ['h', 'g'] : ['g', 'h'];
+  const act = {h:moveInfo(S.f.h, S.choice.h), g:moveInfo(S.f.g, S.choice.g)};
   for (const s of sides) {
-    const f = S.f[s], m = S.choice[s];
-    if (m === 'guard') { f.guard = true; f.fl = Math.min(100, f.fl + 30); L.push(nmOf(s) + ' braces behind a flame wall.'); }
-    else if (m === 'order' && !f.used) { f.used = true; const h = Math.round(f.max * .3); f.hp = Math.min(f.max, f.hp + h); f.buff = .35; L.push(`${f.spec.name} gives an order! ${nmOf(s)} recovers ${h} and surges.`); }
+    const f = S.f[s], o = S.f[other(s)], a = act[s];
+    if (a.k === 'guard') { f.guard = true; f.fl = Math.min(100, f.fl + 30); L.push(nmOf(s) + ' braces behind a flame wall.'); }
+    else if (a.k === 'order') { f.used = true; const h = Math.round(f.max * .3); f.hp = Math.min(f.max, f.hp + h); f.buff += .35; L.push(`${f.spec.name} gives an order! ${nmOf(s)} recovers ${h} and surges.`); }
+    else if (a.k === 'skill') {
+      const e = a.eff; f.fl -= a.cost; if (a.ult) f.ult = true; L.push(`${nmOf(s)} ${a.name}!`);
+      if (e.guard) f.guard = true;
+      if (e.heal) { const h = Math.round(f.max * e.heal); f.hp = Math.min(f.max, f.hp + h); L.push(`  recovers ${h} HP`); }
+      if (e.buff) f.buff += e.buff; if (e.fl) f.fl = Math.min(100, f.fl + e.fl);
+      if (e.weak) { o.weak = e.weak; L.push('  foe weakened'); }
+      if (e.drain) { const dn = Math.min(o.fl, e.drain); o.fl -= dn; f.fl = Math.min(100, f.fl + dn); L.push(`  drains ${dn} flame`); }
+    }
   }
   for (const s of first) {
-    const f = S.f[s], m = S.choice[s], o = S.f[s === 'h' ? 'g' : 'h'];
-    if (f.hp <= 0 || o.hp <= 0 || (m !== 'attack' && m !== 'burst')) continue;
-    const burst = m === 'burst' && f.fl >= 40; if (burst) f.fl -= 40;
-    const mult = burst ? typeMult(f.spec.flame, o.spec.flame) : 1, pow = burst ? 1.7 : 1;
-    let d = (f.spec.atk * pow * (1 + f.buff) - o.spec.def * .5) * mult * (.9 + r() * .2); f.buff = 0;
-    d = Math.max(2, Math.round(d)); if (o.guard) d = Math.max(1, Math.round(d * .4));
-    o.hp = Math.max(0, o.hp - d); S.hit = s === 'h' ? 'g' : 'h';
-    L.push(`${nmOf(s)} ${burst ? 'unleashes ' + FL[f.spec.flame].n + ' Flame' : 'strikes'}: ${d}${burst && mult > 1 ? ' ★ Super effective!' : ''}${burst && mult < 1 ? ' (resisted)' : ''}`);
+    const f = S.f[s], o = S.f[other(s)], a = act[s]; if (f.hp <= 0 || o.hp <= 0) continue;
+    if (a.k === 'attack') strike(S, s, f, o, a.eff, false, `${nmOf(s)} strikes`, L);
+    else if (a.k === 'skill' && (a.eff.d || a.eff.hits)) strike(S, s, f, o, a.eff, true, '  →', L);
   }
-  for (const s of sides) { S.f[s].guard = false; S.f[s].fl = Math.min(100, S.f[s].fl + 15); }
-  S.turn++; S.log = L.length ? L : ['…'];
-  S.choice = {};
-  const dead = sides.filter(s => S.f[s].hp <= 0);
-  if (dead.length) { S.over = true; S.win = dead[0] !== S.me; }
+  for (const s of sides) { const f = S.f[s]; f.guard = false; f.weak = 0; f.fl = Math.min(100, f.fl + 15 + Math.round(f.spec.regen)); }
+  S.turn++; S.log = L.length ? L : ['…']; S.choice = {};
+  const dead = sides.filter(s => S.f[s].hp <= 0); if (dead.length) { S.over = true; S.win = dead[0] !== S.me; }
 }
-function botPick() { const f = BT.f.g, r = Math.random(); if (!f.used && f.hp < f.max * .45 && r < .5) return 'order'; if (f.fl >= 40 && r < .5) return 'burst'; if (r > .85) return 'guard'; return 'attack'; }
+function botPick() {
+  const f = BT.f.g, r = Math.random();
+  if (!f.used && f.hp < f.max * .45 && r < .5) return 'order';
+  const sks = f.spec.eq.filter(id => (f.spec.sk[id] | 0) && f.fl >= SK[id].cost && !(SK[id].ult && f.ult));
+  if (sks.length && r < .55) return 'sk:' + sks[Math.floor(Math.random() * sks.length)];
+  if (f.fl >= 40 && r < .7) return 'burst'; if (r > .88) return 'guard'; return 'attack';
+}
 function botReceive(m) {
   if (m.t === 'mv' && BT && BT.mode === 'turn') { NET.bt.push(setTimeout(() => { if (BT && !BT.over && !BT.choice.g) { BT.choice.g = botPick(); tryResolve(); } }, 700 + Math.random() * 600)); }
   if (m.t === 'hit' && BT && BT.mode === 'rt' && !BT.over) {
@@ -626,45 +850,75 @@ function botReceive(m) {
 /* ---------- real-time duel ---------- */
 const meter = t => (Math.sin(t / 380) + 1) * 50;
 SCREENS.br = () => {
-  const me = BT.me, op = me === 'h' ? 'g' : 'h';
-  return `<div class="vs">${fighterView(op)}${fighterView(me)}</div>
-  <div style="position:relative;height:0" id="fl"></div>
+  const me = BT.me, op = me === 'h' ? 'g' : 'h', f = BT.f[me];
+  const sl = [['burst', 'Flame Burst', 40]].concat(f.spec.eq.map(id => [id, SK[id].name, SK[id].cost]));
+  return `<div class="vs">${fighterView(op, true)}${fighterView(me)}</div><div style="position:relative;height:0" id="fl"></div>
   <div class="meter"><div class="z1"></div><div class="z2"></div><div class="mk" id="mk"></div></div>
-  <div class="row">${btn('fire', 'FIRE')}${btn('guard', 'GUARD')}</div><div class="tiny c" id="cds">Time the marker in the red zone · A = fire · C = guard</div>`;
+  <div class="row">${btn('fire', 'FIRE')}${btn('guard', 'GUARD')}</div>
+  <div class="row wrap">${sl.map((x, i) => `<button class="opt sk2" id="sk${i}" data-a="rtsk" data-v="${esc(x[0])}" data-c="${x[2]}">${esc(x[1])}<small>${x[2]} flame</small></button>`).join('')}</div>
+  <div class="tiny c" id="cds"> </div>`;
 };
 MOUNT.br = () => {
   let raf; const loop = () => {
-    if (UI.s !== 'br' || !BT) return; const now = performance.now(), me = BT.me, op = me === 'h' ? 'g' : 'h';
+    if (UI.s !== 'br' || !BT) return; const now = performance.now(), me = BT.f[BT.me], op = BT.f[BT.me === 'h' ? 'g' : 'h'];
+    if (!BT.over) me.fl = Math.min(100, me.fl + (6 + me.spec.regen) * (now - BT.last) / 1000); BT.last = now;
     const mk = $('#mk'); if (mk) mk.style.left = meter(now) + '%';
-    const bars = document.querySelectorAll('#lcd .bar b'); // [op hp, op fl, me hp, me fl]
-    if (bars.length >= 4) { bars[0].style.width = BT.f[op].hp / BT.f[op].max * 100 + '%'; bars[2].style.width = BT.f[me].hp / BT.f[me].max * 100 + '%'; bars[1].style.width = bars[3].style.width = '0%'; }
-    const c = $('#cds'); if (c) c.textContent = now < BT.guardUntil ? 'GUARDING!' : now < BT.cd ? 'recharging…' : 'Time the marker in the red zone · A = fire · C = guard';
+    const bars = document.querySelectorAll('#lcd .bar b');   // [opHP, meHP, meFlame]
+    if (bars.length >= 3) { bars[0].style.width = op.hp / op.max * 100 + '%'; bars[1].style.width = me.hp / me.max * 100 + '%'; bars[2].style.width = me.fl + '%'; }
+    document.querySelectorAll('#lcd .sk2').forEach(b => { const id = b.dataset.v, ult = id !== 'burst' && SK[id] && SK[id].ult && me.ult; b.classList.toggle('dis', me.fl < +b.dataset.c || now < BT.scd || !!ult); });
+    const c = $('#cds'); if (c) c.textContent = now < BT.guardUntil ? 'GUARDING!' : now < BT.cd ? 'recharging…' : 'Marker in the red zone = critical · A fire · C guard';
     raf = requestAnimationFrame(loop);
   }; loop(); UI.stop = () => cancelAnimationFrame(raf);
 };
 function rtFloat(txt, col, who) { const box = $('#fl'); if (!box) return; const d = document.createElement('div'); d.className = 'fl'; d.textContent = txt; d.style.color = col; d.style.top = '-110px'; d.style.left = who === 'o' ? '-25%' : '25%'; box.appendChild(d); setTimeout(() => d.remove(), 900); }
+function rtDmg(me, op, pow, qm, mult, cr, pierce, xb) {
+  const w = 1 - (BT.rtWeak || 0), b = 1 + (BT.rtBuff || 0) + (xb || 0);
+  return Math.max(2, Math.round((me.spec.atk * .55 * pow * qm * b * w - op.spec.def * .15 * (1 - (pierce || 0))) * mult * (cr ? 1.5 : 1) * (.9 + Math.random() * .2)));
+}
 ACT.fire = () => {
   if (UI.s !== 'br' || !BT || BT.over) return; const now = performance.now(); if (now < BT.cd || now < BT.guardUntil) return;
   const me = BT.f[BT.me], op = BT.f[BT.me === 'h' ? 'g' : 'h'], d0 = Math.abs(meter(now) - 80);
   const q = d0 <= 12 ? ['PERFECT!', 1.7, '#ff6b6b'] : d0 <= 30 ? ['Good', 1, '#ffd93a'] : ['Weak', .5, '#aaa'];
-  const mult = typeMult(me.spec.flame, op.spec.flame);
-  const d = Math.max(2, Math.round((me.spec.atk * .55 * q[1] - op.spec.def * .15) * mult * (.9 + Math.random() * .2)));
-  BT.cd = now + 850; beep(q[1] > 1 ? 1000 : 600, .08);
-  rtFloat(q[0] + (mult > 1 ? ' ★' : mult < 1 ? ' ↓' : ''), q[2], 'm');
+  const mult = typeMult(me.spec.flame, op.spec.flame), cr = Math.random() < me.spec.crit, d = rtDmg(me, op, 1, q[1], mult, cr);
+  BT.rtBuff = 0; BT.rtWeak = 0; BT.cd = now + 850; me.fl = Math.min(100, me.fl + 5); beep(q[1] > 1 ? 1000 : 600, .08);
+  rtFloat(q[0] + (cr ? ' CRIT' : '') + (mult > 1 ? ' ★' : mult < 1 ? ' ↓' : ''), q[2], 'm');
   NET.link.send({t:'hit', d});
 };
 ACT.guard = () => { if (UI.s !== 'br' || !BT || BT.over) return; const now = performance.now(); if (now < BT.gcd) return; BT.guardUntil = now + 650; BT.gcd = now + 1700; BT.cd = Math.max(BT.cd, now + 300); beep(300, .1); };
+ACT.rtsk = v => {
+  if (UI.s !== 'br' || !BT || BT.over) return; const now = performance.now(); if (now < BT.scd) return;
+  const me = BT.f[BT.me], op = BT.f[BT.me === 'h' ? 'g' : 'h']; let sk;
+  if (v === 'burst') sk = {cost:40, eff:{d:1.7}, name:'Flame Burst'};
+  else { const s = SK[v], r = me.spec.sk[v] | 0; if (!s || s.kind !== 'a' || !r || !me.spec.eq.includes(v) || (s.ult && me.ult)) return; sk = {cost:s.cost, eff:scaleEff(s.eff, r), name:s.name, ult:s.ult}; }
+  if (me.fl < sk.cost) return;
+  me.fl -= sk.cost; if (sk.ult) me.ult = true; BT.scd = now + 2200; BT.cd = Math.max(BT.cd, now + 500); beep(900, .12);
+  const e = sk.eff; rtFloat(sk.name, '#ffe27a', 'm');
+  if (e.guard) BT.guardUntil = now + 1300;
+  if (e.heal) { const h = Math.round(me.max * e.heal); me.hp = Math.min(me.max, me.hp + h); NET.link.send({t:'hp', hp:me.hp, h:1, d:h}); rtFloat('+' + h, '#7f7', 'm'); }
+  if (e.fl) me.fl = Math.min(100, me.fl + e.fl);
+  if (e.weak) NET.link.send({t:'weak', v:e.weak});
+  if (e.drain) { NET.link.send({t:'drain', n:e.drain}); me.fl = Math.min(100, me.fl + e.drain); }
+  if (e.buff && !(e.d || e.hits)) BT.rtBuff = (BT.rtBuff || 0) + e.buff;
+  if (e.d || e.hits) {
+    const mult = typeMult(me.spec.flame, op.spec.flame); let tot = 0;
+    for (let i = 0; i < (e.hits || 1); i++) { const cr = Math.random() < Math.min(.9, me.spec.crit + (e.crit || 0)); tot += rtDmg(me, op, e.d || 1, 1.15, mult, cr, e.pierce, e.buff); }
+    if (e.ls) { const h = Math.round(tot * e.ls); me.hp = Math.min(me.max, me.hp + h); NET.link.send({t:'hp', hp:me.hp, h:1, d:h}); }
+    BT.rtBuff = 0; BT.rtWeak = 0; NET.link.send({t:'hit', d:tot, n:sk.name});
+  }
+};
 function rtHit(m) {
   if (!BT || BT.mode !== 'rt' || BT.over) return;
-  const now = performance.now(), g = now < BT.guardUntil, me = BT.f[BT.me], d = g ? Math.max(1, Math.ceil(clamp(m.d, 0, 999) * .35)) : clamp(m.d, 0, 999);
+  const now = performance.now(), g = now < BT.guardUntil, me = BT.f[BT.me], base = clamp(m.d, 0, 999);
+  const d = Math.max(1, Math.ceil(base * (g ? .35 : 1) * (1 - me.spec.dr)));
+  if (m.n) rtFloat(String(m.n).slice(0, 20), '#ffe27a', 'o');
   me.hp = Math.max(0, me.hp - d); BT.hit = BT.me; rtFloat(g ? 'BLOCK -' + d : '-' + d, g ? '#6cf' : '#f66', 'm');
   NET.link.send({t:'hp', hp:me.hp, g, d});
   if (me.hp <= 0) { NET.link.send({t:'ko'}); rtEnd(false); }
 }
 function botRtFire() {
   if (!BT || BT.mode !== 'rt' || BT.over || UI.s !== 'br') return;
-  const f = BT.f.g, o = BT.f.h, q = Math.random(), qm = q > .75 ? 1.7 : q > .3 ? 1 : .5;
-  const d = Math.max(2, Math.round((f.spec.atk * .55 * qm - o.spec.def * .15) * typeMult(f.spec.flame, o.spec.flame) * (.9 + Math.random() * .2)));
+  const f = BT.f.g, o = BT.f.h, q = Math.random(), qm = q > .75 ? 1.7 : q > .3 ? 1 : .5, cr = Math.random() < f.spec.crit;
+  const d = Math.max(2, Math.round((f.spec.atk * .55 * qm - o.spec.def * .15) * typeMult(f.spec.flame, o.spec.flame) * (cr ? 1.5 : 1) * (.9 + Math.random() * .2)));
   onNet({t:'hit', d});
 }
 function rtEnd(win) { if (BT.over) return; BT.over = true; BT.win = win; rtFloat(win ? 'K.O.!' : 'DOWN', win ? '#ffd93a' : '#f66', 'm'); NET.bt.push(setTimeout(() => go('result'), 1200)); }
@@ -675,13 +929,13 @@ SCREENS.result = () => {
   if (!BT.rewarded) {
     BT.rewarded = true; const p = active();
     const coins = win ? (practice ? 15 : 40) : (practice ? 5 : 12), xp = win ? (practice ? 10 : 25) : (practice ? 3 : 8);
-    SAVE.coins += coins; p.xp += xp; p.bond = Math.min(100, p.bond + 2); p.hunger = Math.max(5, p.hunger - 8);
+    SAVE.coins += coins; addXp(p, xp); p.bond = Math.min(100, p.bond + 2); p.hunger = Math.max(5, p.hunger - 8);
     if (!practice) { if (win) SAVE.wins++; else SAVE.losses++; }
     BT.reward = `+◈${coins}  +${xp} xp`; persist();
   }
   return `<div class="big" style="color:${win ? '#ffd93a' : '#ff6b6b'}">${win ? 'VICTORY' : 'DEFEAT'}</div>
   <div class="c">${esc(BT.reward)}${practice ? '<div class="tiny">practice rewards are reduced</div>' : ''}</div>
-  <div class="vs"><div class="side">${partnerSVG({flame:active().flame, stage:Math.max(1, active().stage)}, win ? 'win' : 'sad')}</div></div>
+  <div class="vs"><div class="side">${partnerSVG({flame:active().flame, stage:Math.max(1, active().stage), job:active().job}, win ? 'win' : 'sad')}</div></div>
   ${btn('rlobby', 'Back to lobby')}${btn('leave', 'Disconnect', '', 'red')}`;
 };
 ACT.rlobby = () => { BT = null; go('lobby'); };
@@ -693,10 +947,11 @@ function sanitizeOffer(o) {
   if (!o || typeof o !== 'object') return null;
   if (o.kind === 'coins') return {kind:'coins', n:clamp(o.n | 0, 0, 100)};
   if (o.kind === 'item' && ITEMS[o.id]) return {kind:'item', id:o.id};
-  if (o.kind === 'partner' && o.p) { const p = o.p; return {kind:'partner', p:{id:uid(), flame:clamp(p.flame | 0, 0, 6), stage:clamp(p.stage | 0, 0, 3), xp:clamp(p.xp, 0, 999), hunger:clamp(p.hunger, 5, 100), energy:clamp(p.energy, 0, 100), bond:clamp(p.bond, 0, 100), hatch:0, t:{hp:clamp(p.t && p.t.hp, 0, 60), atk:clamp(p.t && p.t.atk, 0, 60), def:clamp(p.t && p.t.def, 0, 60), spd:clamp(p.t && p.t.spd, 0, 60)}}}; }
+  if (o.kind === 'partner' && o.p) return {kind:'partner', p:cleanPartner(o.p)};
+  if (false) { const p = o.p; return {kind:'partner', p:{id:uid(), flame:clamp(p.flame | 0, 0, 6), stage:clamp(p.stage | 0, 0, 3), xp:clamp(p.xp, 0, 999), hunger:clamp(p.hunger, 5, 100), energy:clamp(p.energy, 0, 100), bond:clamp(p.bond, 0, 100), hatch:0, t:{hp:clamp(p.t && p.t.hp, 0, 60), atk:clamp(p.t && p.t.atk, 0, 60), def:clamp(p.t && p.t.def, 0, 60), spd:clamp(p.t && p.t.spd, 0, 60)}}}; }
   return null;
 }
-const offerTxt = o => !o ? '— nothing yet —' : o.kind === 'coins' ? `◈ ${o.n} coins` : o.kind === 'item' ? ITEMS[o.id].n : `${o.p.stage ? SPN[o.p.flame] : 'Egg'} (${STAGES[o.p.stage]}, ${FL[o.p.flame].n})`;
+const offerTxt = o => !o ? '— nothing yet —' : o.kind === 'coins' ? `◈ ${o.n} coins` : o.kind === 'item' ? ITEMS[o.id].n : `${o.p.lv ? SPN[o.p.flame] + ' Lv' + o.p.lv + ' ' + jobName(o.p) : 'Egg'} (${FL[o.p.flame].n})`;
 SCREENS.trade = () => {
   const T = TRD;
   return `<h2>TRADE</h2>
@@ -706,7 +961,7 @@ SCREENS.trade = () => {
   <div class="lbl">Pick what to offer</div>
   <div class="row">${[10, 25, 50].map(n => btn('toffer', '◈' + n, 'coins:' + n, SAVE.coins >= n ? '' : 'dis')).join('')}</div>
   ${Object.keys(ITEMS).filter(i => SAVE.items[i] > 0).map(i => btn('toffer', `${ITEMS[i].n} ×${SAVE.items[i]}`, 'item:' + i)).join('')}
-  ${SAVE.partners.length > 1 ? SAVE.partners.map((p, i) => i === SAVE.active ? '' : btn('toffer', `Partner: ${p.stage ? SPN[p.flame] : 'Egg'} (${STAGES[p.stage]})`, 'partner:' + p.id)).join('') : '<div class="tiny c">You need a spare partner in your box to trade one.</div>'}
+  ${SAVE.partners.length > 1 ? SAVE.partners.map((p, i) => i === SAVE.active ? '' : btn('toffer', `Partner: ${p.lv ? SPN[p.flame] + ' Lv' + p.lv : 'Egg'} · ${jobName(p)}`, 'partner:' + p.id)).join('') : '<div class="tiny c">You need a spare partner in your box to trade one.</div>'}
   ${btn('tleave', 'Leave trade', '', 'red')}`;
 };
 BACK.trade = () => ACT.tleave();
@@ -733,7 +988,7 @@ function tryTrade() {
     if (gets.kind === 'item') SAVE.items[gets.id]++;
     if (gets.kind === 'partner') SAVE.partners.push(gets.p);
   }
-  persist(); TRD = null; NET.link.send({t:'hello', spec:fighterSpec()}); go('lobby'); say('Trade complete!'); beep(1200, .2);
+  persist(); TRD = null; NET.link.send({t:'hello', src:fighterSrc()}); go('lobby'); say('Trade complete!'); beep(1200, .2);
 }
 
 /* ---------- boot ---------- */
