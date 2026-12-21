@@ -145,7 +145,8 @@ If you edit the game later, ask Cursor to commit and push again. Pages updates a
 - 1 skill point (SP) per level from Lv2, plus 3 SP at every advancement (about 111 SP in total).
 - Every job brings 1 **active** and 1 **passive** skill. Ranks 1-5 cost 1 SP and ranks 6-8 cost 2 SP. The final job's active is the **ultimate** (max rank 5, 70 flame, once per fight).
 - Equip up to 3 actives. They replace Flame Burst in the turn menu (Burst stays as the default move) and appear as buttons in the duel.
-- Reset skills for ◈100, or reset jobs and skills with a **Job Reset Scroll** (◈400 in the shop).
+- **Reset skills is free** (Skills screen) and refunds every SP to redistribute. Resetting the job choices themselves needs a **Job Reset Scroll** (◈400 in the shop).
+- **Training points:** trained stats can be reset for free (Train screen). All points go to an *Unassigned points* pool, then you assign them +1 at a time to HP/ATK/DEF/SPD.
 - Active effects: damage multiplier, multi-hit, crit, armor pierce, lifesteal, heal, guard, next-hit buff, foe weaken, flame drain, flame gain. Skill ranks add +10% damage or heal per rank.
 - Passives (per rank, multiplied by tier 1.0 / 1.1 / 1.25 / 1.5): HP, ATK, DEF, SPD percentages, crit chance, flame regen per turn, damage reduction (capped at 45%).
 
@@ -190,17 +191,187 @@ Branch A = Cloud Scout (fast striker), B = Fog Weaver (control), C = Cotton Guar
 | 3 (Lv60) | Silver-Lining Healer | C2 | Hope breaks through every storm. | **Silver Lining**: heals 40% HP, next hit +20%, +20 flame · cost 45 | **Hopeful Mist**: +1.6% HP, +0.7 flame/turn per rank | +14% HP +4% DEF |
 | 4 (Lv90) | Halcyon Saint | C2 | Calm that heals the whole family. | **Halcyon Blessing**: 100% damage, heals 70% HP, next hit +50%, +40 flame (ULT, once per fight) · cost 70 | **Eternal Calm**: +1.8% HP, +0.8 flame/turn per rank | +14% HP +4% DEF |
 
-### Other six flames
-They use the same engine with **auto-generated placeholder trees** (names like "Sky Duelist", skills from the same templates). Replace them one flame at a time with hand-designed names, skill names and effect numbers, using the Cloud Fox table as the pattern.
+### The other six flames (hand-designed)
+Each flame has 21 jobs (3 → 6 → 6 → 6 over Lv10/30/60/90). Every job has one active and one passive skill; full descriptions are in `NAMES` in the code. Tier 1 = Lv10, 2 = Lv30, 3 = Lv60, 4 = Lv90 (final, ultimate).
+
+
+#### Owl
+
+| Tier | Line | Job | Active | Passive |
+|---|---|---|---|---|
+| 1 | A | Dawn Talon | Talon Dive | Keen Sight |
+| 2 | A1 | Skydiver | Zenith Plunge | Wind Shear |
+| 3 | A1 | Horizon Striker | Horizon Cut | Altitude |
+| 4 | A1 | Zenith Executioner | Zenith Judgment (ULT) | Apex Predator |
+| 2 | A2 | Feather Dancer | Pinion Flurry | Light Plumage |
+| 3 | A2 | Gale Pinion | Feather Storm | Updraft |
+| 4 | A2 | Plume Sovereign | Rain of Feathers (ULT) | Crown of Plumes |
+| 1 | B | Star Seer | Starlight Snare | Quiet Mind |
+| 2 | B1 | Constellation Weaver | Thread of Stars | Cold Horizon |
+| 3 | B1 | Night Navigator | Midnight Chart | Steady Course |
+| 4 | B1 | Eclipse Overlord | Total Eclipse (ULT) | Long Night |
+| 2 | B2 | Dream Owl | Dream Lure | Soft Hoot |
+| 3 | B2 | Moon Trickster | Moonglow Trick | Silver Feathers |
+| 4 | B2 | Lunar Maestro | Lunar Concerto (ULT) | Night Chorus |
+| 1 | C | Wing Guardian | Wing Wall | Down Coat |
+| 2 | C1 | Cloudbreaker Warden | Wind Bulwark | Thick Down |
+| 3 | C1 | Aerie Sentinel | Aerie Stance | Talon Plating |
+| 4 | C1 | Skyroost Paragon | Skyroost Descends (ULT) | Unfallen Sky |
+| 2 | C2 | Dawn Healer | Morning Light | Sunrise Mend |
+| 3 | C2 | Aurora Priest | Aurora Veil | Hopeful Dawn |
+| 4 | C2 | Daybreak Saint | Daybreak Blessing (ULT) | Endless Morning |
+
+#### Wolf
+
+| Tier | Line | Job | Active | Passive |
+|---|---|---|---|---|
+| 1 | A | Gale Fang | Fang Rush | Wild Instinct |
+| 2 | A1 | Thunder Fang | Thunder Bite | Sharp Fangs |
+| 3 | A1 | Tempest Ripper | Tempest Rend | Rising Fury |
+| 4 | A1 | Stormbringer Executioner | Howl of Judgment (ULT) | Born of Storms |
+| 2 | A2 | Pack Runner | Pack Flurry | Swift Paws |
+| 3 | A2 | Whirlwind Hunter | Cyclone Claws | Wind Legs |
+| 4 | A2 | Alpha Tempest | Pack of Shadows (ULT) | Alpha Presence |
+| 1 | B | Storm Caller | Dark Clouds | Steady Howl |
+| 2 | B1 | Squall Strategist | Pressure Front | Cold Front |
+| 3 | B1 | Typhoon Commander | Wind Orders | Eye Discipline |
+| 4 | B1 | Hurricane Overlord | Hurricane Decree (ULT) | Storm Throne |
+| 2 | B2 | Echo Howler | Echo Howl | Rolling Thunder |
+| 3 | B2 | Thunder Mirror | Thunder Return | Mirror Rain |
+| 4 | B2 | Tempest Maestro | Storm Symphony (ULT) | Crescendo |
+| 1 | C | Pack Guard | Fur Wall | Thick Coat |
+| 2 | C1 | Ironhide Warden | Ironhide Stance | Windbreak |
+| 3 | C1 | Galewall Sentinel | Galewall Stance | Storm Plating |
+| 4 | C1 | Fortress Alpha | Fortress Howl (ULT) | Unyielding Pack |
+| 2 | C2 | Pack Healer | Mending Howl | Warm Fur |
+| 3 | C2 | Rain-Cleanse Priest | Cleansing Rain | Calm After Storm |
+| 4 | C2 | Eye-of-Calm Saint | Eye of Calm (ULT) | Quiet Sky |
+
+#### Heron
+
+| Tier | Line | Job | Active | Passive |
+|---|---|---|---|---|
+| 1 | A | Ripple Dancer | Ripple Strike | Light Steps |
+| 2 | A1 | Stream Piercer | Piercing Stream | Sharp Reeds |
+| 3 | A1 | Torrent Lancer | Torrent Lance | Rushing Tide |
+| 4 | A1 | Tidal Executioner | Tidal Verdict (ULT) | Deep Current |
+| 2 | A2 | Reed Blade | Reed Flurry | Soft Steps |
+| 3 | A2 | Mist Duelist | Misty Duel | Fading Ripples |
+| 4 | A2 | Monsoon Sovereign | Monsoon Barrage (ULT) | Crown of Rain |
+| 1 | B | Pond Sage | Still Pond | Patient Mind |
+| 2 | B1 | Dew Strategist | Morning Dew | Cool Head |
+| 3 | B1 | Brook Commander | Current Command | Flowing Orders |
+| 4 | B1 | Flood Overlord | Great Flood (ULT) | Deep Calm |
+| 2 | B2 | Reflection Heron | Pond Reflection | Quiet Return |
+| 3 | B2 | Lake Illusionist | Lake Mirage | Glass Surface |
+| 4 | B2 | Moonlit Maestro | Moonlit Concerto (ULT) | Lunar Tide |
+| 1 | C | Shore Guard | Shore Wall | Wet Feathers |
+| 2 | C1 | Tideguard Warden | Tidal Barrier | Seawall |
+| 3 | C1 | Breakwater Sentinel | Breakwater Stance | Coral Plating |
+| 4 | C1 | Harbor Paragon | Harbor Shield (ULT) | Calm Harbor |
+| 2 | C2 | Rainfall Medic | Soft Rain | Cool Compress |
+| 3 | C2 | Spring Priest | Healing Spring | Clear Water |
+| 4 | C2 | Lotus Saint | Lotus Blessing (ULT) | Serene Pond |
+
+#### Tiger
+
+| Tier | Line | Job | Active | Passive |
+|---|---|---|---|---|
+| 1 | A | Sunclaw | Sun Slash | Hot Blood |
+| 2 | A1 | Daybreak Raider | Dawn Rend | Burning Edge |
+| 3 | A1 | Solar Striker | Solar Crash | Radiant Charge |
+| 4 | A1 | Noon Executioner | High Noon Verdict (ULT) | Midday Fury |
+| 2 | A2 | Flare Dancer | Flare Flurry | Warm Paws |
+| 3 | A2 | Corona Duelist | Corona Dance | Lingering Glow |
+| 4 | A2 | Supernova Sovereign | Supernova Barrage (ULT) | Crown of Rays |
+| 1 | B | Ember Sage | Smoldering Gaze | Calm Ember |
+| 2 | B1 | Heat-Haze Strategist | Heat Haze | Dry Heat |
+| 3 | B1 | Solstice Commander | Solstice Order | Long Day |
+| 4 | B1 | Dawnfire Overlord | Burning Sky (ULT) | Scorched Peace |
+| 2 | B2 | Mirage Cat | Desert Mirage | Soft Heat |
+| 3 | B2 | Gilded Trickster | Gilded Reflection | Golden Coat |
+| 4 | B2 | Sunlit Maestro | Sunlit Concerto (ULT) | Radiant Encore |
+| 1 | C | Sunshield | Sun Wall | Thick Fur |
+| 2 | C1 | Radiant Warden | Radiant Barrier | Warm Plating |
+| 3 | C1 | Blaze Sentinel | Blazing Stance | Ember Plating |
+| 4 | C1 | Solar Paragon | Solar Fortress (ULT) | Unsetting Sun |
+| 2 | C2 | Warm Healer | Warm Light | Cozy Warmth |
+| 3 | C2 | Dawnbloom Priest | Dawnbloom | Bright Mend |
+| 4 | C2 | Radiance Saint | Radiant Blessing (ULT) | Endless Summer |
+
+#### Stag
+
+| Tier | Line | Job | Active | Passive |
+|---|---|---|---|---|
+| 1 | A | Spark Runner | Spark Dash | Nimble Hooves |
+| 2 | A1 | Bolt Charger | Antler Bolt | Static Edge |
+| 3 | A1 | Thunderstag Striker | Thunder Gore | Charged Antlers |
+| 4 | A1 | Stormcrown Executioner | Crown Bolt Verdict (ULT) | Born of Lightning |
+| 2 | A2 | Flash Dancer | Flash Flurry | Quick Hooves |
+| 3 | A2 | Arc Duelist | Chain Arc | Spark Trail |
+| 4 | A2 | Skyfork Sovereign | Forked Sky Barrage (ULT) | Crown of Sparks |
+| 1 | B | Forest Shaman | Static Moss | Calm Grove |
+| 2 | B1 | Static Strategist | Static Field | Dry Air |
+| 3 | B1 | Ionic Commander | Ion Command | Charged Orders |
+| 4 | B1 | Overcharge Overlord | Total Overcharge (ULT) | Live Wire |
+| 2 | B2 | Echo Stag | Thunder Echo | Distant Rumble |
+| 3 | B2 | Mirror Lake Trickster | Reflected Bolt | Wet Fur |
+| 4 | B2 | Grand Thunder Maestro | Thunder Concerto (ULT) | Forest Chorus |
+| 1 | C | Grove Guard | Antler Wall | Bark Hide |
+| 2 | C1 | Oakheart Warden | Oak Barrier | Root Grip |
+| 3 | C1 | Grounding Sentinel | Grounding Stance | Lightning Rod |
+| 4 | C1 | Elderwood Paragon | Elderwood Aegis (ULT) | Ancient Roots |
+| 2 | C2 | Moss Medic | Healing Moss | Soft Moss |
+| 3 | C2 | Spring Grove Priest | Spring Growth | Green Mend |
+| 4 | C2 | Forest Saint | Forest Blessing (ULT) | Eternal Grove |
+
+#### Raven
+
+| Tier | Line | Job | Active | Passive |
+|---|---|---|---|---|
+| 1 | A | Shadow Wing | Shadow Swoop | Silent Wings |
+| 2 | A1 | Night Raider | Nightfall Strike | Dark Edge |
+| 3 | A1 | Umbral Striker | Umbral Rend | Shadow Charge |
+| 4 | A1 | Midnight Executioner | Midnight Verdict (ULT) | Born of Night |
+| 2 | A2 | Smoke Dancer | Smoke Flurry | Wisp Wings |
+| 3 | A2 | Phantom Duelist | Phantom Twins | Lingering Smoke |
+| 4 | A2 | Veil Sovereign | Thousand Shadows (ULT) | Crown of Smoke |
+| 1 | B | Veil Weaver | Veil Snare | Cold Mind |
+| 2 | B1 | Smoke Strategist | Choking Smoke | Cold Calculation |
+| 3 | B1 | Shroud Commander | Shroud Order | Iron Calm |
+| 4 | B1 | Void Overlord | Total Darkness (ULT) | Empty Silence |
+| 2 | B2 | Echo Raven | Echo Caw | Dark Reply |
+| 3 | B2 | Smoke-Mirror Trickster | Smoke Mirror | Smoky Guard |
+| 4 | B2 | Midnight Maestro | Nocturne (ULT) | Last Curtain |
+| 1 | C | Cloak Guard | Cloak Wall | Thick Feathers |
+| 2 | C1 | Twilight Warden | Dusk Barrier | Layered Dusk |
+| 3 | C1 | Nightwall Sentinel | Nightwall Stance | Shadow Plating |
+| 4 | C1 | Starless Paragon | Starless Fortress (ULT) | Unbroken Night |
+| 2 | C2 | Moonlight Medic | Moonlight Mend | Soft Moonlight |
+| 3 | C2 | Lantern Priest | Healing Lantern | Warm Glow |
+| 4 | C2 | Dawnwatch Saint | Dawnwatch Blessing (ULT) | Quiet Vigil |
 
 ### Testing tools
 Guide screen: **Testing tool: +1000 XP** to jump through levels. Remove it before long-term play if you like.
 
 ### Next steps
-1. Hand-design the remaining 6 flame trees (names, descriptions, skill names, effect tweaks).
+1. Play-test balance of the six new trees (tuned by simulation only) and tweak effect numbers in `NAMES`/`TPL`.
 2. Balance after real play: ultimate strength, the sync option, XP pace.
 3. Skill animations and sound effects per branch.
 4. Optional: job-specific sprites for tier 3 and above.
 
 ### Prompt for Cursor to design another flame
 > Read `PLAN.md` section 5. In `game.js`, add a hand-designed name table like `CLOUDN` for the flame <NAME>, using that flame's theme (Sky, Storm, Rain, Sun, Lightning, Mist). Keep the 3 → 2 → 1 → 1 structure, the A/B/C lineages and the existing skill templates in `TPL`. Wire it into `buildTrees()` in place of the generic names for that flame, and keep saves, linking and battles working.
+
+
+### Box screen fix
+Partner sprites in the Box are now clipped to a 64px slot so large evolved partners no longer overlap the list rows.
+
+---
+
+## 6. Storybook art overhaul (v4, built)
+- **UI:** the dark gold shell is replaced with a candy-pink handheld, cream polka-dot screen, jelly A/B/C buttons, rounded Fredoka font (loaded from Google Fonts, falls back to the phone's rounded system font offline), sticker-style pill buttons and glossy pastel bars.
+- **Animals and boss:** the flat SVG layers now get radial-gradient shading, a warm plum outline instead of black, glossy two-tone eyes with flame-coloured irises and three highlights, blush with tiny cheek lines, a hand-drawn wobble, soft paper grain and a white sticker outline. All of this is done by one shared SVG filter (`#ink` in `index.html`) plus per-sprite gradients in `partnerSVG` / `bossSVG`, so every job accessory picks it up automatically.
+- **Scenes:** the home room is an illustrated scene (smiling sun, drifting clouds, hills, flowers; sunset evening; moon, stars and fireflies at night), chosen by the phone clock (`roomBG`).
+- **Boss styles:** 5 pastel suit/hat colours added (pink, sky, lilac, mint, butter).
+- **Tuning knobs:** grain strength and wobble are in the `#ink` filter (`feColorMatrix` alpha row and `feDisplacementMap scale`). Remove the filter attribute from a sprite to see the flat version.
